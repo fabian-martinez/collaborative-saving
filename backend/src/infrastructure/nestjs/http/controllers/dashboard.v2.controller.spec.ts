@@ -3,6 +3,7 @@ import { GetMonthlyMovementsQueryHandler } from '@application/queries/dashboard/
 import { GetPortfolioStatusQueryHandler } from '@application/queries/dashboard/get-portfolio-status.query-handler';
 import { GetDashboardMetricsQueryHandler } from '@application/queries/dashboard/get-dashboard-metrics.query-handler';
 import { GetRecentActivityQueryHandler } from '@application/queries/dashboard/get-recent-activity.query-handler';
+import { GetFundTransparencySummaryQueryHandler } from '@application/queries/dashboard/get-fund-transparency-summary.query-handler';
 
 describe('DashboardV2Controller', () => {
   let controller: DashboardV2Controller;
@@ -10,10 +11,12 @@ describe('DashboardV2Controller', () => {
   let getPortfolioStatusQuery: jest.Mocked<GetPortfolioStatusQueryHandler>;
   let getDashboardMetricsQuery: jest.Mocked<GetDashboardMetricsQueryHandler>;
   let getRecentActivityQuery: jest.Mocked<GetRecentActivityQueryHandler>;
+  let getFundTransparencySummaryQuery: jest.Mocked<GetFundTransparencySummaryQueryHandler>;
   let getMonthlyMovementsSpy: jest.SpyInstance;
   let getPortfolioStatusSpy: jest.SpyInstance;
   let getDashboardMetricsSpy: jest.SpyInstance;
   let getRecentActivitySpy: jest.SpyInstance;
+  let getFundTransparencySummarySpy: jest.SpyInstance;
 
   beforeEach(() => {
     getMonthlyMovementsQuery = {
@@ -32,16 +35,25 @@ describe('DashboardV2Controller', () => {
       execute: jest.fn(),
     } as unknown as jest.Mocked<GetRecentActivityQueryHandler>;
 
+    getFundTransparencySummaryQuery = {
+      execute: jest.fn(),
+    } as unknown as jest.Mocked<GetFundTransparencySummaryQueryHandler>;
+
     getMonthlyMovementsSpy = jest.spyOn(getMonthlyMovementsQuery, 'execute');
     getPortfolioStatusSpy = jest.spyOn(getPortfolioStatusQuery, 'execute');
     getDashboardMetricsSpy = jest.spyOn(getDashboardMetricsQuery, 'execute');
     getRecentActivitySpy = jest.spyOn(getRecentActivityQuery, 'execute');
+    getFundTransparencySummarySpy = jest.spyOn(
+      getFundTransparencySummaryQuery,
+      'execute',
+    );
 
     controller = new DashboardV2Controller(
       getMonthlyMovementsQuery,
       getPortfolioStatusQuery,
       getDashboardMetricsQuery,
       getRecentActivityQuery,
+      getFundTransparencySummaryQuery,
     );
   });
 
@@ -190,6 +202,129 @@ describe('DashboardV2Controller', () => {
           member_name: 'María González',
         },
       ]);
+    });
+  });
+
+  describe('getFundSummary', () => {
+    it('should map fund transparency summary query result to snake_case HTTP DTO', async () => {
+      // ARRANGE
+      const mockSummary = {
+        totalPatrimony: 45200000,
+        solvencyPercentage: 95.5,
+        isSolvent: true,
+        totalSocialCapital: 28500000,
+        totalSharesCount: 91,
+        sharesByType: [
+          {
+            type: 'Acción Grande',
+            nominalValue: 500000,
+            totalShares: 36,
+            totalAmount: 18000000,
+            subscribersCount: 12,
+          },
+        ],
+        shareholders: [
+          {
+            memberId: 'm-1',
+            name: 'Carlos Martínez',
+            sharesCount: 8,
+            totalAmount: 2450000,
+          },
+        ],
+        totalLoansBalance: 16700000,
+        activeLoansCount: 13,
+        loansByType: [
+          {
+            loanType: 'Corriente',
+            monthlyInterestRate: 0.015,
+            activeLoansCount: 8,
+            totalAmount: 12200000,
+          },
+        ],
+        debtors: [
+          {
+            memberId: 'm-1',
+            name: 'Carlos Martínez',
+            loanType: 'Corriente + Ágil',
+            totalDebt: 800000,
+            status: 'Al día' as const,
+          },
+        ],
+        totalReserveFunds: 1250000,
+        reserveFunds: [
+          {
+            name: 'Fondo de Seguros',
+            description: 'Seguro colectivo de cartera',
+            amount: 750000,
+          },
+          {
+            name: 'Fondo de Eventos',
+            amount: 500000,
+          },
+        ],
+      };
+      getFundTransparencySummaryQuery.execute.mockResolvedValue(mockSummary);
+
+      // ACT
+      const result = await controller.getFundSummary();
+
+      // ASSERT
+      expect(getFundTransparencySummarySpy).toHaveBeenCalled();
+      expect(result).toEqual({
+        total_patrimony: 45200000,
+        solvency_percentage: 95.5,
+        is_solvent: true,
+        total_social_capital: 28500000,
+        total_shares_count: 91,
+        shares_by_type: [
+          {
+            type: 'Acción Grande',
+            nominal_value: 500000,
+            total_shares: 36,
+            total_amount: 18000000,
+            subscribers_count: 12,
+          },
+        ],
+        shareholders: [
+          {
+            member_id: 'm-1',
+            name: 'Carlos Martínez',
+            shares_count: 8,
+            total_amount: 2450000,
+          },
+        ],
+        total_loans_balance: 16700000,
+        active_loans_count: 13,
+        loans_by_type: [
+          {
+            loan_type: 'Corriente',
+            monthly_interest_rate: 0.015,
+            active_loans_count: 8,
+            total_amount: 12200000,
+          },
+        ],
+        debtors: [
+          {
+            member_id: 'm-1',
+            name: 'Carlos Martínez',
+            loan_type: 'Corriente + Ágil',
+            total_debt: 800000,
+            status: 'Al día',
+          },
+        ],
+        total_reserve_funds: 1250000,
+        reserve_funds: [
+          {
+            name: 'Fondo de Seguros',
+            description: 'Seguro colectivo de cartera',
+            amount: 750000,
+          },
+          {
+            name: 'Fondo de Eventos',
+            amount: 500000,
+          },
+        ],
+      });
     });
   });
 });
