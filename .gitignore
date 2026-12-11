@@ -179,7 +179,8 @@ scratch/*
 .antigravitycli/
 ui_design.pen
 .neon
-.agents/
+.agents/*
+!.agents/environment.json
 skills-lock.json
 .build/
 

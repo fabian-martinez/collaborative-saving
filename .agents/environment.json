@@ -1,0 +1,3 @@
+{
+  "install": "npm ci --no-audit --no-fund && npm --prefix backend ci --no-audit --no-fund && npm --prefix frontend-v2 ci --no-audit --no-fund && npm --prefix frontend-mobile ci --no-audit --no-fund"
+}
