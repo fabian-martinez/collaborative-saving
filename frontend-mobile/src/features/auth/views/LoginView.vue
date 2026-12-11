@@ -80,11 +80,24 @@ async function handleSendMagicLink(emailToSend?: string) {
     linkSent.value = true;
     startCooldown(60);
   } catch (e: any) {
-    if (e.response?.status === 429) {
+    if (
+      e.status === 429 ||
+      e.response?.status === 429 ||
+      e.code === 'auth/too-many-requests'
+    ) {
       errorMessage.value =
         'Demasiados intentos. Por favor, espere un momento antes de intentar de nuevo.';
     } else if (e.code === 'auth/invalid-email') {
       errorMessage.value = 'Formato de correo electrónico no válido.';
+    } else if (
+      e.code === 'auth/unauthorized-continue-uri' ||
+      e.code === 'auth/invalid-continue-uri'
+    ) {
+      errorMessage.value =
+        'Este dominio no está autorizado para enviar enlaces de acceso. Contacta al administrador.';
+    } else if (e.code === 'auth/quota-exceeded') {
+      errorMessage.value =
+        'Se alcanzó el límite temporal de envíos de enlaces. Intenta nuevamente más tarde.';
     } else {
       errorMessage.value = 'Ocurrió un error al enviar el enlace. Intente de nuevo.';
     }
@@ -160,7 +173,7 @@ async function handleConfirmEmailSubmit() {
     showConfirmEmailModal.value = false;
     await processLogin(targetEmail, window.location.href);
   } catch (e: any) {
-    if (e.response?.status === 429) {
+    if (e.status === 429 || e.response?.status === 429) {
       confirmError.value =
         'Demasiados intentos. Por favor, espere un momento antes de intentar de nuevo.';
     } else {

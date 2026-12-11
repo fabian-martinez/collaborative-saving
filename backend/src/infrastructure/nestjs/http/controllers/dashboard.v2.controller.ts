@@ -4,11 +4,13 @@ import { GetMonthlyMovementsQueryHandler } from '@application/queries/dashboard/
 import { GetPortfolioStatusQueryHandler } from '@application/queries/dashboard/get-portfolio-status.query-handler';
 import { GetDashboardMetricsQueryHandler } from '@application/queries/dashboard/get-dashboard-metrics.query-handler';
 import { GetRecentActivityQueryHandler } from '@application/queries/dashboard/get-recent-activity.query-handler';
+import { GetFundTransparencySummaryQueryHandler } from '@application/queries/dashboard/get-fund-transparency-summary.query-handler';
 import { GetMonthlyMovementsResponseHttpDto } from '../dto/dashboard/monthly-movements-response-http.dto';
 import { GetPortfolioStatusResponseHttpDto } from '../dto/dashboard/portfolio-status-response-http.dto';
 import { GetDashboardMetricsResponseHttpDto } from '../dto/dashboard/get-dashboard-metrics-response-http.dto';
 import { RecentActivityResponseHttpDto } from '../dto/dashboard/recent-activity-response-http.dto';
 import { DashboardSessionResponseHttpDto } from '../dto/dashboard/dashboard-session-response-http.dto';
+import { GetFundTransparencySummaryResponseHttpDto } from '../dto/dashboard/fund-transparency-summary-response-http.dto';
 
 @ApiTags('Dashboard V2')
 @Controller('v2/dashboard')
@@ -18,6 +20,7 @@ export class DashboardV2Controller {
     private readonly getPortfolioStatusQuery: GetPortfolioStatusQueryHandler,
     private readonly getDashboardMetricsQuery: GetDashboardMetricsQueryHandler,
     private readonly getRecentActivityQuery: GetRecentActivityQueryHandler,
+    private readonly getFundTransparencySummaryQuery: GetFundTransparencySummaryQueryHandler,
   ) {}
 
   @Get()
@@ -152,5 +155,65 @@ export class DashboardV2Controller {
       timestamp: activity.timestamp,
       member_name: activity.memberName,
     }));
+  }
+
+  @Get('fund-summary')
+  @ApiOperation({
+    summary: 'Get collective fund transparency summary',
+    description:
+      'Returns aggregated fund metrics for member transparency: total patrimony, solvency percentage, global social capital, share distribution, active loan portfolio, debtor standing, and reserve funds without exposing PII.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Fund transparency summary retrieved successfully',
+    type: GetFundTransparencySummaryResponseHttpDto,
+  })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async getFundSummary(): Promise<GetFundTransparencySummaryResponseHttpDto> {
+    const result = await this.getFundTransparencySummaryQuery.execute();
+
+    return {
+      total_patrimony: result.totalPatrimony,
+      solvency_percentage: result.solvencyPercentage,
+      is_solvent: result.isSolvent,
+      total_social_capital: result.totalSocialCapital,
+      total_shares_count: result.totalSharesCount,
+      shares_by_type: result.sharesByType.map((item) => ({
+        type: item.type,
+        nominal_value: item.nominalValue,
+        total_shares: item.totalShares,
+        total_amount: item.totalAmount,
+        subscribers_count: item.subscribersCount,
+      })),
+      shareholders: result.shareholders.map((holder) => ({
+        member_id: holder.memberId,
+        name: holder.name,
+        shares_count: holder.sharesCount,
+        total_amount: holder.totalAmount,
+      })),
+      total_loans_balance: result.totalLoansBalance,
+      active_loans_count: result.activeLoansCount,
+      loans_by_type: result.loansByType.map((item) => ({
+        loan_type: item.loanType,
+        monthly_interest_rate: item.monthlyInterestRate,
+        active_loans_count: item.activeLoansCount,
+        total_amount: item.totalAmount,
+      })),
+      debtors: result.debtors.map((debtor) => ({
+        member_id: debtor.memberId,
+        name: debtor.name,
+        loan_type: debtor.loanType,
+        total_debt: debtor.totalDebt,
+        status: debtor.status,
+      })),
+      total_reserve_funds: result.totalReserveFunds,
+      reserve_funds: result.reserveFunds.map((fund) => ({
+        name: fund.name,
+        ...(fund.description !== undefined && {
+          description: fund.description,
+        }),
+        amount: fund.amount,
+      })),
+    };
   }
 }

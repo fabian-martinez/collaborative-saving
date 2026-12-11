@@ -51,5 +51,6 @@ import { MANDATORY_CONTRIBUTION_REPOSITORY } from '@domain/constants/injection-t
     },
     TypeOrmMandatoryContributionRepository,
   ],
+  exports: [MANDATORY_CONTRIBUTION_REPOSITORY],
 })
 export class MandatoryContributionsV2Module {}
