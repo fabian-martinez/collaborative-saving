@@ -486,6 +486,138 @@ describe('GetFundTransparencySummaryQueryHandler', () => {
     expect(result.totalPatrimony).toBe(250000);
   });
 
+  it('should mark multi-loan debtor as "En mora" when a subsequent loan is overdue and aggregate orphan mandatory contribution IDs', async () => {
+    memberRepository.findActive.mockResolvedValue([
+      { id: 'm-1', name: 'Carlos Martínez', status: 'active' } as Member,
+      { id: 'm-2', name: 'Ana Morales', status: 'active' } as Member,
+    ]);
+    stockRepository.findActive.mockResolvedValue([
+      { id: 's-1', name: 'Tipo B', type: 'Tipo B', value: 100000 } as Stock,
+      { id: 's-2', name: 'Tipo A', type: 'Tipo A', value: 100000 } as Stock,
+    ]);
+    stockSubscriptionRepository.findByStocks.mockResolvedValue([
+      {
+        id: 'sub-1',
+        memberId: 'm-1',
+        stockId: 's-1',
+        quantity: 2,
+        status: StockSubscriptionStatus.ACTIVE,
+      } as StockSubscription,
+      {
+        id: 'sub-2',
+        memberId: 'm-2',
+        stockId: 's-2',
+        quantity: 2,
+        status: StockSubscriptionStatus.ACTIVE,
+      } as StockSubscription,
+      {
+        // Subscription referencing unknown stockId should be safely ignored
+        id: 'sub-orphan',
+        memberId: 'm-1',
+        stockId: 's-deleted',
+        quantity: 1,
+        status: StockSubscriptionStatus.ACTIVE,
+      } as StockSubscription,
+    ]);
+    loanRepository.findAll.mockResolvedValue([
+      {
+        id: 'l-1',
+        memberId: 'm-1',
+        loanType: 'corriente',
+        outstandingBalance: 500000,
+        interestRate: 0.015,
+        status: LoanStatus.ACTIVE,
+      } as Loan,
+      {
+        id: 'l-2',
+        memberId: 'm-1',
+        loanType: 'agil',
+        outstandingBalance: 500000,
+        interestRate: 0.02,
+        status: LoanStatus.ACTIVE,
+      } as Loan,
+      {
+        id: 'l-3',
+        memberId: 'm-2',
+        loanType: '',
+        outstandingBalance: 1000000,
+        interestRate: 0.01,
+        status: LoanStatus.ACTIVE,
+      } as Loan,
+    ]);
+    loanTypeRepository.findAll.mockResolvedValue([]);
+    // Second loan (l-2) of m-1 is overdue while first loan (l-1) is up to date
+    pendingMemberPaymentRepository.findWithFilters.mockResolvedValue([
+      {
+        loanId: 'l-2',
+        status: 'pending',
+        type: 'LOAN_PAYMENT',
+      } as unknown as PendingMemberPayment,
+    ]);
+    ledgerEntryRepository.sumByAccountType.mockResolvedValue(0);
+    // Entry with mandatoryContributionId not present in configured mandatoryContributions
+    ledgerEntryRepository.findByAccountType.mockResolvedValue([
+      {
+        id: 'le-orphan-id',
+        accountType: MANDATORY_CONTRIBUTION_INCOME_ACCOUNT,
+        amount: -120000,
+        mandatoryContributionId: 'mc-deleted',
+      } as LedgerEntry,
+    ]);
+    mandatoryContributionsMock([
+      {
+        id: 'mc-active',
+        assetType: 'Fondo de Solidaridad',
+        value: 15000,
+      } as MandatoryContribution,
+    ]);
+
+    const result = await handler.execute();
+
+    // Tie-break sorting on equal amounts (alphabetical)
+    expect(result.sharesByType.map((s) => s.type)).toEqual([
+      'Tipo A',
+      'Tipo B',
+    ]);
+    expect(result.shareholders.map((s) => s.name)).toEqual([
+      'Ana Morales',
+      'Carlos Martínez',
+    ]);
+
+    // Multi-loan debtor m-1 is marked 'En mora' due to second loan l-2
+    expect(result.debtors).toEqual([
+      {
+        memberId: 'm-2',
+        name: 'Ana Morales',
+        loanType: 'Otro',
+        totalDebt: 1000000,
+        status: 'Al día',
+      },
+      {
+        memberId: 'm-1',
+        name: 'Carlos Martínez',
+        loanType: 'Corriente + Ágil',
+        totalDebt: 1000000,
+        status: 'En mora',
+      },
+    ]);
+
+    // Orphan mandatoryContributionId aggregated into 'Aportes Obligatorios'
+    expect(result.reserveFunds).toEqual([
+      {
+        name: 'Fondo de Solidaridad',
+        description: 'Aporte obligatorio comunitario',
+        amount: 0,
+      },
+      {
+        name: 'Aportes Obligatorios',
+        description: 'Aportes comunitarios acumulados',
+        amount: 120000,
+      },
+    ]);
+    expect(result.totalReserveFunds).toBe(120000);
+  });
+
   function mandatoryContributionsMock(items: MandatoryContribution[]) {
     mandatoryContributionRepository.findAll.mockResolvedValue(items);
   }
