@@ -18,3 +18,6 @@
 ## 2024-07-13 - Add aria-label to DaisyUI icon-only dropdown triggers
 **Learning:** DaisyUI dropdown triggers often use an icon-only `<div role="button">` (like 3 vertical dots) that lacks an accessible name by default. Screen readers will just announce "button" without context of what it does.
 **Action:** When using icon-only generic elements as buttons or dropdown triggers, always add an explicit `aria-label` (e.g., `aria-label="Opciones"`) to provide context for screen reader users.
+## 2026-12-16 - Disambiguate table row action labels and avoid window.confirm() for financial deletions
+**Learning:** Repeated icon-only row actions (`Editar pago` / `Eliminar pago`) sound identical to screen readers when navigating tables, and native `window.confirm()` blocks the thread with generic `OK/Cancel` buttons while risking `undefined` interpolations.
+**Action:** Include the row entity's display name in each action button's `aria-label` (with a safe fallback), use native `<dialog>` with `showModal()` and explicit destructive button labels (`Eliminar pago` / `Cancelar`), and handle `@close`/`@cancel` so `Escape` resets modal state cleanly.
