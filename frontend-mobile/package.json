@@ -33,6 +33,7 @@
     "brace-expansion@>=2.0.0 <=2.1.6": "^2.1.7",
     "follow-redirects": "^1.16.1",
     "source-map-js": "^1.2.2",
-    "websocket-driver": "^0.8.3"
+    "websocket-driver": "^0.8.3",
+    "re2js": "^2.11.0"
   }
 }
