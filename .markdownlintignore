@@ -4,3 +4,4 @@ backend/dist
 backend/coverage
 frontend-v2/dist
 infra/database/*.sql
+.agent/skills/impeccable
