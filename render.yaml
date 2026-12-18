@@ -3,6 +3,7 @@ services:
     name: collaborative-saving-backend
     runtime: node
     rootDir: backend
+    branch: main
     plan: free
     region: ohio
     buildCommand: npm ci --include=dev && npm run build
@@ -19,6 +20,36 @@ services:
         value: "false"
       - key: ALLOWED_ORIGINS
         value: https://collaborative-saving.fmartinez.net,https://mobile-collaborative-saving.fmartinez.net,https://collaborative-saving.web.app,https://mobile-collaborative-saving.web.app,https://collaborative-saving--*.web.app,https://mobile-collaborative-saving--*.web.app
+      - key: DATABASE_URL
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: APP_ENCRYPTION_KEY
+        sync: false
+      - key: APP_BLIND_INDEX_SALT
+        sync: false
+
+  - type: web
+    name: collaborative-saving-backend-staging
+    runtime: node
+    rootDir: backend
+    branch: staging
+    plan: free
+    region: ohio
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: DATABASE_SSL
+        value: "true"
+      - key: ENABLE_SWAGGER
+        value: "true"
+      - key: ALLOWED_ORIGINS
+        value: https://collaborative-saving--*.web.app,https://mobile-collaborative-saving--*.web.app,http://localhost:5173,http://localhost:5174,http://localhost:5175
       - key: DATABASE_URL
         sync: false
       - key: FIREBASE_SERVICE_ACCOUNT_JSON

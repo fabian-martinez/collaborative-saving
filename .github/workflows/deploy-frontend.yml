@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - staging
     paths:
       - 'frontend-v2/**'
       - 'frontend-mobile/**'
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - main
+      - staging
     paths:
       - 'frontend-v2/**'
       - 'frontend-mobile/**'
@@ -22,6 +24,15 @@ on:
       - '.github/workflows/deploy-frontend.yml'
       - '.github/scripts/authorize-firebase-preview-domains.mjs'
   workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Entorno destino del despliegue'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
 
 permissions:
   contents: read
@@ -35,6 +46,51 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve deploy mode and API URL
+        id: resolve_deploy_config
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          TARGET_ENV_INPUT: ${{ github.event.inputs.target_env }}
+          VITE_API_URL_PROD: ${{ secrets.VITE_API_URL }}
+          VITE_API_URL_STAGING: ${{ secrets.VITE_API_URL_STAGING }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            MODE="preview"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/staging" ]; then
+            MODE="staging"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            MODE="production"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$TARGET_ENV_INPUT" = "staging" ]; then
+            MODE="staging"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$TARGET_ENV_INPUT" = "production" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Production deployments via workflow_dispatch are only allowed from refs/heads/main (current ref: ${GITHUB_REF})."
+              exit 1
+            fi
+            MODE="production"
+          else
+            echo "::error::Unsupported event/ref combination (${EVENT_NAME} on ${GITHUB_REF})."
+            exit 1
+          fi
+
+          if [ "$MODE" = "production" ]; then
+            API_URL="$VITE_API_URL_PROD"
+          else
+            if [ -n "$VITE_API_URL_STAGING" ]; then
+              API_URL="$VITE_API_URL_STAGING"
+            else
+              echo "::warning::El secreto 'VITE_API_URL_STAGING' no esta configurado. Usando 'VITE_API_URL' temporalmente como fallback; configuralo en Settings -> Secrets and variables -> Actions para aislar previews/staging de produccion."
+              API_URL="$VITE_API_URL_PROD"
+            fi
+          fi
+
+          echo "Resolved deploy mode: ${MODE}"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "api_url=${API_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -52,7 +108,7 @@ jobs:
 
       - name: Build Web frontend (Vue 3)
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_API_URL: ${{ steps.resolve_deploy_config.outputs.api_url }}
           VITE_API_VERSION: v2
           VITE_USE_MOCKS: 'false'
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -72,7 +128,7 @@ jobs:
 
       - name: Build Mobile frontend (Vue 3 Mobile)
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_API_URL: ${{ steps.resolve_deploy_config.outputs.api_url }}
           VITE_USE_MOCKS: 'false'
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -99,7 +155,7 @@ jobs:
 
       - name: Deploy Web Preview to Firebase Hosting (on PR)
         id: deploy_web_preview
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
+        if: steps.resolve_deploy_config.outputs.mode == 'preview' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -109,7 +165,7 @@ jobs:
 
       - name: Deploy Mobile Preview to Firebase Hosting (on PR)
         id: deploy_mobile_preview
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
+        if: steps.resolve_deploy_config.outputs.mode == 'preview' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
         continue-on-error: true
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -119,7 +175,7 @@ jobs:
           projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'collaborative-saving' }}
 
       - name: Authorize Preview Domains in Firebase Auth (on PR)
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
+        if: steps.resolve_deploy_config.outputs.mode == 'preview' && github.event.pull_request.head.repo.full_name == github.repository && steps.check_secret.outputs.has_secret == 'true'
         continue-on-error: true
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -128,8 +184,43 @@ jobs:
           MOBILE_PREVIEW_URL: ${{ steps.deploy_mobile_preview.outputs.details_url || steps.deploy_mobile_preview.outputs.url }}
         run: node .github/scripts/authorize-firebase-preview-domains.mjs
 
+      - name: Deploy Web to Firebase Hosting Staging Channel
+        id: deploy_web_staging
+        if: steps.resolve_deploy_config.outputs.mode == 'staging' && steps.check_secret.outputs.has_secret == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+          target: web
+          channelId: staging
+          expires: 30d
+          projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'collaborative-saving' }}
+
+      - name: Deploy Mobile to Firebase Hosting Staging Channel
+        id: deploy_mobile_staging
+        if: steps.resolve_deploy_config.outputs.mode == 'staging' && steps.check_secret.outputs.has_secret == 'true'
+        continue-on-error: true
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+          target: mobile-collaborative-saving
+          channelId: staging
+          expires: 30d
+          projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'collaborative-saving' }}
+
+      - name: Authorize Staging Domains in Firebase Auth
+        if: steps.resolve_deploy_config.outputs.mode == 'staging' && steps.check_secret.outputs.has_secret == 'true'
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'collaborative-saving' }}
+          WEB_PREVIEW_URL: ${{ steps.deploy_web_staging.outputs.details_url || steps.deploy_web_staging.outputs.url }}
+          MOBILE_PREVIEW_URL: ${{ steps.deploy_mobile_staging.outputs.details_url || steps.deploy_mobile_staging.outputs.url }}
+        run: node .github/scripts/authorize-firebase-preview-domains.mjs
+
       - name: Deploy Web Live to Firebase Hosting (on Main)
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && steps.check_secret.outputs.has_secret == 'true'
+        if: steps.resolve_deploy_config.outputs.mode == 'production' && steps.check_secret.outputs.has_secret == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -139,7 +230,7 @@ jobs:
           projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'collaborative-saving' }}
 
       - name: Deploy Mobile Live to Firebase Hosting (on Main)
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && steps.check_secret.outputs.has_secret == 'true'
+        if: steps.resolve_deploy_config.outputs.mode == 'production' && steps.check_secret.outputs.has_secret == 'true'
         continue-on-error: true
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
