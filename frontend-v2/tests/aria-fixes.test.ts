@@ -4,10 +4,6 @@ import PrintReceiptModal from '../src/shared/components/PrintReceiptModal.vue'
 import DisbursementSummary from '../src/features/meetings/components/active-meeting/collection/DisbursementSummary.vue'
 import { test, expect } from 'vitest'
 
-/**
- * @vitest-environment jsdom
- */
-
 test('ExpandableSection has aria-expanded on toggle button', async () => {
   const wrapper = mount(ExpandableSection, {
     props: {

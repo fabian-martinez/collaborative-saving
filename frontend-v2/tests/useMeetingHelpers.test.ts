@@ -14,10 +14,6 @@ import { meetingsApi, type Meeting, type RevaluationResponse } from '../src/api/
 import { stocksApi, type Stock } from '../src/api/stocks.api'
 import { membersApi, type Member, type MemberPayment } from '../src/api/members.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 const createEntry = (accountType: string, amount: number): LedgerEntry => ({
   id: `entry-${accountType}-${amount}`,
   operation_id: 'op-1',

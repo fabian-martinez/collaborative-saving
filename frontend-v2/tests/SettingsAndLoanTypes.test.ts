@@ -9,10 +9,6 @@ import SettingsView from '../src/features/settings/views/SettingsView.vue'
 import LoanTypeManagement from '../src/features/settings/components/LoanTypeManagement.vue'
 import { settingsApi, type LoanType } from '../src/api/settings.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('SettingsView.vue', () => {
   it('renders settings view title and navigation tabs', () => {
     const wrapper = mount(SettingsView, {

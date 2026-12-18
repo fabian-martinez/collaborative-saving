@@ -25,7 +25,28 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    exclude: ['e2e/**', '**/node_modules/**', '**/dist/**']
+    env: {
+      NODE_ENV: 'test'
+    },
+    include: ['tests/**/*.{test,spec}.ts'],
+    exclude: ['e2e/**', '**/node_modules/**', '**/dist/**'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov', 'html'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,vue}'],
+      exclude: [
+        'src/main.ts',
+        'src/**/*.d.ts',
+        'src/**/types.ts',
+        'src/**/types/**',
+        'src/api/mocks/**',
+        'e2e/**',
+        '**/*.config.*',
+        '**/node_modules/**',
+        '**/dist/**'
+      ]
+    }
   }
 })
 

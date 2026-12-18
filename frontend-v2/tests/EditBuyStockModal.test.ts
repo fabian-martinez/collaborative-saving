@@ -9,10 +9,6 @@ import EditBuyStockModal from '../src/features/meetings/components/active-meetin
 import type { Stock } from '../src/api/stocks.api'
 import type { Member } from '../src/api/members.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('EditBuyStockModal.vue', () => {
   const mockStocks = [
     { id: 'stock-1', type: 'Acción Ordinaria', value: 100000, max_quantity: 100 },
