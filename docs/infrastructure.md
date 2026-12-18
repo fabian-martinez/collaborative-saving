@@ -251,6 +251,75 @@ El workflow [`.github/workflows/deploy-frontend.yml`](../.github/workflows/deplo
 > 6. Valor: Pega el contenido completo del archivo JSON generado en el paso 2 (inicia con `{"type": "service_account", ...}`).
 > 7. Haz clic en **Add secret**. El workflow se re-ejecutará automáticamente en el siguiente push o PR.
 
+## Ambiente Intermedio (Staging) y Flujo de Promoción
+
+El ambiente de **staging** permite validar cambios de punta a punta (nuevos endpoints, migraciones TypeORM y autenticación con Firebase Auth) **antes de aprobar y mergear un Pull Request a `main`**, manteniendo aislamiento total frente a los datos reales de producción y un costo de **\$0/mes**.
+
+### Flujo de Promoción
+
+```mermaid
+flowchart LR
+  FEAT["Rama feature/* o fix/*"] -->|PR Preview| PRENV["Firebase Hosting Preview\n(VITE_API_URL_STAGING)"]
+  FEAT -->|Push / Merge a staging| STG["Rama staging"]
+  STG -->|Auto-deploy Render Free| BES["collaborative-saving-backend-staging\n(ENABLE_SWAGGER=true)"]
+  STG -->|deploy-frontend.yml| FBS["Firebase Hosting\nCanal 'staging' (30d)"]
+  PRENV -->|HTTPS + CORS| BES
+  FBS -->|HTTPS + CORS| BES
+  BES -->|SSL Pooled| DBS[("Neon Postgres\nBranch: staging")]
+  STG -->|PR validado a main| MAIN["Rama main (Producción)"]
+```
+
+### Componentes del Ambiente Staging
+
+#### 1. Base de Datos Aislada (Neon Postgres Branch `staging`)
+
+1. En **Neon Console**, crea un branch llamado `staging` a partir del branch principal (`main`) o desde un esquema limpio con datos semilla.
+2. **Anonimización / Datos de Prueba:** Reemplaza o anonimiza cualquier dato personal (PII) en el branch `staging` antes de usarlo para pruebas funcionales. Nunca apuntes el backend de staging ni los previews de PR a la `DATABASE_URL` de producción.
+3. Copia la URI pooled (`-pooler`, `sslmode=require`) del branch `staging` para configurarla en Render.
+
+#### 2. Backend Staging en Render (Presupuesto \$0)
+
+El manifiesto [`render.yaml`](../render.yaml) define dos servicios web independientes:
+- `collaborative-saving-backend` → `branch: main`, `ENABLE_SWAGGER: "false"`.
+- `collaborative-saving-backend-staging` → `branch: staging`, `ENABLE_SWAGGER: "true"`, `ALLOWED_ORIGINS` habilitando los comodines `https://collaborative-saving--*.web.app` y `https://mobile-collaborative-saving--*.web.app`.
+
+Ambas instancias ejecutan `NODE_ENV=production` para validar Helmet, cifrado PII (`APP_ENCRYPTION_KEY` y `APP_BLIND_INDEX_SALT`) y CORS estricto bajo las mismas reglas de producción. Al arrancar (`npm run start:prod`), Render aplica automáticamente las migraciones TypeORM pendientes contra la BD de staging.
+
+**Estimación de cuota gratuita en Render (750 h/mes):**
+- **Producción** (con monitor keep-alive 07:00–23:00 COT): ~496 h/mes.
+- **Staging** (**sin** monitor keep-alive; se suspende tras 15 min de inactividad): ~20–40 h/mes bajo uso típico de QA/PRs.
+- **Total estimado:** ~516–536 h/mes (**~69–71%** de la cuota gratuita).
+
+#### 3. Frontends Staging y PR Previews (Firebase Hosting)
+
+El workflow [`.github/workflows/deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml) gestiona tres modos:
+- **`preview` (`pull_request` hacia `main` o `staging`):** Compila ambos frontends apuntando a `VITE_API_URL_STAGING` y despliega canales efímeros por PR.
+- **`staging` (`push` a `staging` o `workflow_dispatch` con `target_env: staging`):** Compila ambos frontends apuntando a `VITE_API_URL_STAGING` y despliega en el canal persistente `staging` (`expires: 30d`, renovado automáticamente en cada push).
+- **`production` (`push` a `main` o `workflow_dispatch` con `target_env: production` en `main`):** Compila con `VITE_API_URL` y despliega en el canal `live`.
+
+> [!NOTE]
+> Mientras el secreto `VITE_API_URL_STAGING` no sea cargado en GitHub Secrets, el workflow emite una advertencia (`::warning::`) y usa temporalmente `VITE_API_URL` como fallback para no interrumpir previews existentes.
+
+#### 4. Matriz de Secretos y Variables por Ambiente
+
+| Variable / Secreto | Dónde se configura | Producción (`main`) | Staging / Previews (`staging` / PR) |
+|---|---|---|---|
+| `VITE_API_URL` | GitHub Actions Secrets | URL backend prod en Render | *(solo fallback si falta la de staging)* |
+| `VITE_API_URL_STAGING` | GitHub Actions Secrets | No aplica | URL de `collaborative-saving-backend-staging` |
+| `DATABASE_URL` | Render (por servicio) | URI pooled branch `main` | URI pooled branch `staging` |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Render (por servicio) | JSON Admin SDK | JSON Admin SDK |
+| `APP_ENCRYPTION_KEY` | Render (por servicio) | Clave 32 bytes prod | Clave 32 bytes independiente de staging |
+| `APP_BLIND_INDEX_SALT` | Render (por servicio) | Salt ≥16 chars prod | Salt ≥16 chars independiente de staging |
+| `ENABLE_SWAGGER` | `render.yaml` | `"false"` | `"true"` (habilita `/api` para QA) |
+| `ALLOWED_ORIGINS` | `render.yaml` | Dominios prod + comodines preview | Comodines `*.web.app` + `localhost` |
+
+#### 5. Autorización de Dominios en Firebase Auth (GCP IAM)
+
+Para evitar errores `UNAUTHORIZED_DOMAIN` durante el inicio de sesión con Magic Link en los canales `staging` y previews efímeros de PR:
+1. En **Google Cloud Console → IAM & Admin → IAM**, asigna el rol **`Firebase Authentication Admin` (`roles/firebaseauth.admin`)** a la cuenta de servicio usada en el secreto `FIREBASE_SERVICE_ACCOUNT`.
+2. Con este permiso, [`.github/scripts/authorize-firebase-preview-domains.mjs`](../.github/scripts/authorize-firebase-preview-domains.mjs) añade automáticamente los hostnames de cada preview y del canal `staging` a *Authorized domains* vía Identity Toolkit Admin API v2.
+3. Opcionalmente, puedes pre-registrar los dominios fijos del canal `staging` de forma manual en **Firebase Console → Authentication → Settings → Authorized domains**.
+
 ## Observabilidad
 
 Se utilizan los logs estructurados de NestJS y la consola de monitoreo de Neon / Cloud Logging.
