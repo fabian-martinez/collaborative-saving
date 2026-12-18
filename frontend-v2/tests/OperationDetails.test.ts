@@ -7,10 +7,6 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import OperationDetails from '../src/shared/components/OperationDetails.vue'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('OperationDetails.vue', () => {
   it('renders credit entries from ledger_entries for STOCK_PURCHASE', () => {
     const wrapper = mount(OperationDetails, {

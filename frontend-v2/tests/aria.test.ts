@@ -3,9 +3,6 @@ import AppHeader from '../src/shared/layout/AppHeader.vue'
 import AppSidebar from '../src/shared/layout/AppSidebar.vue'
 import { createPinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
-/**
- * @vitest-environment jsdom
- */
 import { test, expect, vi } from 'vitest'
 
 // Mock firebase config

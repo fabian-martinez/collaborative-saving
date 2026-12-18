@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import AuditLogsView from './AuditLogsView.vue'
+import AuditLogsView from '@/features/audit/views/AuditLogsView.vue'
 import { auditApi } from '@/api/audit.api'
 
 vi.mock('@/api/audit.api', () => ({

@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { usePaymentCollection } from './usePaymentCollection'
+import { usePaymentCollection } from '@/features/meetings/composables/usePaymentCollection'
 import { meetingsApi, type Operation } from '@/api/meetings.api'
 import type { Member } from '@/api/members.api'
 

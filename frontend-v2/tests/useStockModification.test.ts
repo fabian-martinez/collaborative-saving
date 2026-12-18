@@ -12,10 +12,6 @@ import { membersApi, type StockSubscription, type StockOperationResponse, type R
 import { loansApi, type Loan } from '../src/api/loans.api'
 import { stocksApi, type Stock } from '../src/api/stocks.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 const createMockOperation = (overrides: Partial<Operation> = {}): Operation => ({
   id: 'op-1',
   meeting_id: 'meeting-1',
