@@ -263,29 +263,50 @@ Se utilizan los logs estructurados de NestJS y la consola de monitoreo de Neon /
 - `scripts/`: Scripts de utilidad (seed, reseteo, cálculos puntuales, restauración).
 - `backups/` (opcional/ignorado): Volcados de datos.
 
-### Gestión de Backups
+### Gestión de Backups y Recuperación ante Desastres (Neon Postgres)
 
-#### Convenciones
-Los backups deben nombrarse siguiendo el patrón: `backup_restored_db_feb21_YYYYMMDD.sql`.
+> [!NOTE]
+> La mitigación de pausa por inactividad de 7 días de **Supabase** quedó obsoleta tras la migración a **Neon Serverless Postgres** (`ADR-0014`), cuyo cómputo despierta automáticamente ante consultas. La mitigación de *cold starts* de **Render** ya está cubierta en **#270** mediante `GET /health`.
 
-#### Creación
-Para generar un backup completo (esquema + datos) desde la terminal:
-```bash
-export PGPASSWORD='tu_password'
-pg_dump -h localhost -p 5432 -U postgres -d restored_db_feb21 -f "infra/database/backup_restored_db_feb21_$(date +%Y%m%d).sql"
-unset PGPASSWORD
-```
+#### Automatización con GitHub Actions
 
-#### Restauración
-Para restaurar un backup en una base de datos limpia:
-```bash
-export PGPASSWORD='tu_password'
-psql -h localhost -p 5432 -U postgres -d restored_db_feb21 -f "infra/database/nombre_del_backup.sql"
-unset PGPASSWORD
-```
+El workflow [`.github/workflows/db-backup.yml`](../.github/workflows/db-backup.yml) genera respaldos automáticos de Neon Postgres:
+- **Programación:** Todos los domingos a las `03:00 UTC` (`cron: '0 3 * * 0'`).
+- **Ejecución manual:** Disponible mediante `workflow_dispatch` con el parámetro opcional `retention_days` (entero entre `1` y `90`, por defecto `30`).
+- **Compatibilidad de versión:** Detecta automáticamente la versión mayor del servidor en Neon (`SHOW server_version_num`) e instala `postgresql-client-<MAJOR>` desde el repositorio oficial PGDG cuando es necesario para evitar errores de `server version mismatch`.
+- **Nomenclatura:** `backup_neon_YYYYMMDD_HHMMSS.sql.gz.enc` junto con su archivo de verificación `backup_neon_YYYYMMDD_HHMMSS.sql.gz.enc.sha256`.
 
-### Automatización de Backups
-Se recomienda configurar una tarea programada (cron job) en el servidor de base de datos o mediante un GitHub Action que realice el `pg_dump` semanalmente y lo almacene en un almacenamiento seguro (S3, Google Drive, etc.).
+> [!CAUTION]
+> **Cifrado obligatorio en repositorio público:** Al ser un repositorio público, cualquier usuario autenticado en GitHub puede descargar los *GitHub Actions Artifacts*. Por esta razón, el workflow **nunca** sube volcados `.sql` en texto plano: comprime con `gzip -9` y cifra con **AES-256-CBC + PBKDF2 (600,000 iteraciones)** antes de subir el artifact, valida el descifrado en memoria y borra el archivo sin cifrar inmediatamente. Si falta `DATABASE_URL` o `BACKUP_ENCRYPTION_KEY`, el workflow falla de forma segura (*fail-closed*).
+
+#### Secretos Requeridos en GitHub Actions
+
+Configura en **Settings → Secrets and variables → Actions**:
+
+| Secreto | Descripción |
+|---|---|
+| `DATABASE_URL` | URI de conexión de producción de Neon Postgres (preferiblemente conexión directa sin pooler para `pg_dump`, con `sslmode=require`). |
+| `BACKUP_ENCRYPTION_KEY` | Clave secreta de mínimo 32 caracteres para cifrado/descifrado AES-256. Generar con: `openssl rand -base64 32` (respaldar en un gestor de contraseñas seguro; sin ella no es posible restaurar los backups). |
+
+#### Runbook de Recuperación ante Desastres (Restauración)
+
+1. **Descargar el artifact:** En GitHub Actions → **Neon Postgres Automated Backup**, selecciona la ejecución deseada y descarga `neon-backup-<TIMESTAMP>`. Descomprime el `.zip` en un directorio seguro fuera del repositorio.
+2. **Verificar integridad (SHA-256):**
+   ```bash
+   sha256sum -c backup_neon_YYYYMMDD_HHMMSS.sql.gz.enc.sha256
+   ```
+3. **Descifrar el respaldo:** (Introduce el valor de `BACKUP_ENCRYPTION_KEY` de tu gestor de contraseñas cuando `openssl` lo solicite.)
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+     -in backup_neon_YYYYMMDD_HHMMSS.sql.gz.enc \
+     -out backup_neon.sql.gz
+   gzip -t backup_neon.sql.gz
+   ```
+4. **Probar restauración en un branch temporal de Neon (Recomendado):** Crea un branch temporal en Neon Console y ejecuta la restauración contra ese entorno antes de tocar producción:
+   ```bash
+   gunzip -c backup_neon.sql.gz | psql "$TARGET_DATABASE_URL"
+   ```
+5. **Validar datos clave y limpiar:** Verifica conteo de registros y balance cero en `ledger_entries`, promueve/restaura en producción únicamente tras validar y elimina los archivos locales descifrados (`rm -f backup_neon.sql.gz`).
 
 ### Sistema de Migraciones y Versionamiento (TypeORM)
 
