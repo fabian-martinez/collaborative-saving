@@ -21,3 +21,7 @@
 ## 2026-12-16 - Disambiguate table row action labels and avoid window.confirm() for financial deletions
 **Learning:** Repeated icon-only row actions (`Editar pago` / `Eliminar pago`) sound identical to screen readers when navigating tables, and native `window.confirm()` blocks the thread with generic `OK/Cancel` buttons while risking `undefined` interpolations.
 **Action:** Include the row entity's display name in each action button's `aria-label` (with a safe fallback), use native `<dialog>` with `showModal()` and explicit destructive button labels (`Eliminar pago` / `Cancelar`), and handle `@close`/`@cancel` so `Escape` resets modal state cleanly.
+## 2026-12-19 - Native button receipt rows, BottomSheet dialog ARIA, and light-mode Badge contrast in frontend-mobile
+**Learning:** Clickable `<div @click>` list rows exclude keyboard users, `BottomSheet` overlays lacked `role="dialog"`/`Escape` handling and `44x44px` close targets, and `*-400` badge text classes fail WCAG AA contrast in light mode while raw emojis (`✅`) clutter screen-reader output.
+**Action:** Render tappable list rows as `<button type="button">` with privacy-aware `aria-label`s and `focus-visible` rings, provide `role="dialog"`, `aria-modal="true"`, `Escape` close, and `min-h-11 min-w-11` close controls on sheets, pair `text-*-700/800` with `dark:text-*-400` in badges, and replace status emojis with Iconoir icons (`aria-hidden="true"`).
+
