@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue';
+import { ref, watch, onMounted, onUnmounted, useId } from 'vue';
 import { Xmark } from 'iconoir-vue/regular';
 
 const props = defineProps<{
@@ -11,6 +11,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
 
+const titleId = useId();
 const sheetRef = ref<HTMLElement | null>(null);
 const bodyScrollRef = ref<HTMLElement | null>(null);
 
@@ -23,6 +24,12 @@ let canDrag = false;
 
 function close() {
   emit('update:modelValue', false);
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && props.modelValue) {
+    close();
+  }
 }
 
 function onTouchStart(e: TouchEvent) {
@@ -101,6 +108,7 @@ watch(
   (isOpen) => {
     dragY.value = 0;
     isDragging.value = false;
+    if (typeof document === 'undefined') return;
     if (isOpen) {
       document.body.style.overflow = 'hidden';
     } else {
@@ -109,8 +117,19 @@ watch(
   }
 );
 
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeyDown);
+  }
+});
+
 onUnmounted(() => {
-  document.body.style.overflow = '';
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onKeyDown);
+  }
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = '';
+  }
 });
 </script>
 
@@ -126,6 +145,7 @@ onUnmounted(() => {
     >
       <div
         v-if="modelValue"
+        aria-hidden="true"
         class="fixed inset-0 z-50 bg-black/60 dark:bg-black/80 backdrop-blur-sm transition-opacity"
         :style="{
           opacity: isDragging && dragY > 0 ? Math.max(0.15, 1 - (dragY / 400)) : undefined
@@ -145,6 +165,10 @@ onUnmounted(() => {
       <div
         v-if="modelValue"
         ref="sheetRef"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="title && !$slots.header ? titleId : undefined"
+        :aria-label="title && !$slots.header ? undefined : (title || 'Panel de detalle')"
         class="fixed inset-x-0 bottom-0 z-50 flex max-h-[90vh] flex-col rounded-t-3xl border-t border-slate-200 dark:border-[#1a2750] bg-white dark:bg-[#0c1532] shadow-2xl pb-safe text-slate-900 dark:text-slate-100 transition-colors duration-200 touch-pan-y"
         :style="{
           transform: isDragging || dragY > 0 ? `translate3d(0, ${dragY}px, 0)` : undefined,
@@ -156,20 +180,25 @@ onUnmounted(() => {
         @touchcancel="onTouchEnd"
       >
         <!-- Pull Handle Area -->
-        <div class="pt-3 pb-2 cursor-grab active:cursor-grabbing shrink-0" @click="close">
+        <div
+          aria-hidden="true"
+          class="pt-3 pb-2 cursor-grab active:cursor-grabbing shrink-0"
+          @click="close"
+        >
           <div class="mx-auto h-1.5 w-12 rounded-full bg-slate-300 dark:bg-slate-700 transition-transform active:scale-95" />
         </div>
 
         <!-- Header -->
-        <div v-if="title || $slots.header" class="flex items-center justify-between px-5 pb-3 border-b border-slate-200 dark:border-[#1a2750] shrink-0">
+        <div v-if="title || $slots.header" class="flex items-center justify-between gap-2 px-5 pb-3 border-b border-slate-200 dark:border-[#1a2750] shrink-0">
           <slot name="header">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">{{ title }}</h3>
+            <h3 :id="titleId" class="text-base font-bold text-slate-900 dark:text-white tracking-tight">{{ title }}</h3>
             <button
               type="button"
-              class="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-[#16244e] hover:text-slate-700 dark:hover:text-white active:scale-95 transition-all"
+              aria-label="Cerrar panel"
+              class="min-h-11 min-w-11 -mr-2 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#16244e] hover:text-slate-700 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95 transition-all cursor-pointer shrink-0"
               @click="close"
             >
-              <Xmark class="h-5 w-5" />
+              <Xmark class="h-5 w-5" aria-hidden="true" />
             </button>
           </slot>
         </div>
