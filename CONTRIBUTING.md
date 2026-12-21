@@ -30,6 +30,7 @@ El proyecto visual de gestión se encuentra en:
 2. **Vinculación al Proyecto**: Todo issue nuevo o en curso DEBE pertenecer al **Project #1** y tener clasificados sus campos personalizados.
 3. **Reporte de Progreso**: Usa los comentarios del Issue para documentar bloqueos o decisiones técnicas.
 4. **Cierre Automático**: Incluye `Closes #numero-del-issue` en la descripción del PR para que GitHub cierre el issue y mueva la tarjeta a `Done` al mergear en `main`.
+5. **Evidencia Visual en Issues de Frontend**: Todo reporte de issue relacionado con `frontend-v2` o `frontend-mobile` (bugs visuales, mejoras de UX o nuevas historias con impacto en UI) DEBE incluir al menos una imagen (captura anotada o mockup) que resalte visualmente el cambio propuesto o problema reportado, adjunta nativamente en GitHub o alojada en la carpeta compartida de Google Drive (`collaborative-saving-issue-assets`) con vista previa embebida.
 
 ---
 

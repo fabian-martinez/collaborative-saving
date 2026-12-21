@@ -40,6 +40,7 @@ cd backend && npm run test
 - **Issues:** El seguimiento de tareas y bugs se realiza en GitHub.
 - **Milestones:** Utiliza Milestones para agrupar issues que pertenezcan a un mismo objetivo, épica o iniciativa con múltiples fases. Todos los issues asociados deben tener asignado el Milestone para reflejar el progreso del hito.
 - **Consulta:** Utiliza la herramienta `gh` para consultar el estado y detalles de los issues y milestones (ej: `gh issue list`, `gh issue view <number>`, `gh api repos/:owner/:repo/milestones`).
+- **Evidencia visual en issues de Frontend (OBLIGATORIO):** Todo reporte de issue relacionado con `frontend-v2` o `frontend-mobile` (bugs visuales, mejoras de UX o nuevas funcionalidades de interfaz) DEBE incluir al menos una imagen (captura anotada o mockup) resaltando claramente el cambio propuesto o problema detectado. Sigue el flujo estándar de generación y alojamiento en Google Drive en [`.agent/rules/frontend-issues.md`](./.agent/rules/frontend-issues.md).
 
 ## Reglas no obvias
 
