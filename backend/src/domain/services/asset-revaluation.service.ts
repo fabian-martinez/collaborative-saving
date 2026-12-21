@@ -5,6 +5,7 @@ import { StockSubscriptionRepository } from '../ports/repositories/stock-subscri
 import { LoanRepository } from '../ports/repositories/loan-repository.port';
 import { OperationRepository } from '../ports/repositories/operation-repository.port';
 import { StockValueHistoryRepository } from '../ports/repositories/stock-value-history-repository.port';
+import { RevaluationSnapshotRepository } from '../ports/repositories/revaluation-snapshot-repository.port';
 import { Stock } from '../entities/stock.entity';
 import { StockSubscription } from '../entities/stock-subscription.entity';
 import { OperationType } from '../enums/operation-type.enum';
@@ -55,6 +56,7 @@ export class AssetRevaluationDomainService {
     private readonly loanRepository: LoanRepository,
     private readonly operationRepository: OperationRepository,
     private readonly stockValueHistoryRepository: StockValueHistoryRepository,
+    private readonly revaluationSnapshotRepository?: RevaluationSnapshotRepository,
   ) {}
 
   async calculateRevaluationData(
@@ -305,7 +307,16 @@ export class AssetRevaluationDomainService {
     operationId: string,
     meetingId: string,
   ): Promise<RevaluationCalculationResult> {
-    // Obtener el historial de revaluación ejecutada
+    // Prioridad 1: Retornar snapshot inmutable persistido al momento de ejecutar la revaluación
+    if (this.revaluationSnapshotRepository) {
+      const snapshot =
+        await this.revaluationSnapshotRepository.findByOperationId(operationId);
+      if (snapshot) {
+        return snapshot.snapshotData;
+      }
+    }
+
+    // Fallback para reuniones históricas ejecutadas antes de la tabla revaluation_snapshots
     const stockHistories =
       await this.stockValueHistoryRepository.findByOperation(operationId);
 
@@ -379,7 +390,7 @@ export class AssetRevaluationDomainService {
       });
     }
 
-    // Calcular totales desde los asientos contables
+    // Calcular totales desde los asientos contables (excluyendo la propia operación de revaluación para evitar duplicados)
     const totalContributions = ledgerEntries
       .filter((e) => {
         const operation = operationMap.get(e.operationId);
@@ -395,10 +406,14 @@ export class AssetRevaluationDomainService {
       .reduce((sum, e) => sum + Math.abs(e.amount), 0);
 
     const totalMandatoryContributions = ledgerEntries
-      .filter((e) => e.accountType === MANDATORY_CONTRIBUTION_INCOME_ACCOUNT)
+      .filter(
+        (e) =>
+          e.accountType === MANDATORY_CONTRIBUTION_INCOME_ACCOUNT &&
+          e.operationId !== operationId,
+      )
       .reduce((sum, e) => sum + Math.abs(e.amount), 0);
 
-    // Agrupar aportes obligatorios por tipo
+    // Agrupar aportes obligatorios por tipo (excluyendo contrapartidas de revaluación)
     const mandatoryContributionMap: Record<
       string,
       { total: number; mandatoryContributionId: string }
@@ -407,6 +422,7 @@ export class AssetRevaluationDomainService {
       .filter(
         (e) =>
           e.accountType === MANDATORY_CONTRIBUTION_INCOME_ACCOUNT &&
+          e.operationId !== operationId &&
           e.mandatoryContributionId,
       )
       .forEach((e) => {

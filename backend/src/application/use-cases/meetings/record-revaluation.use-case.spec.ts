@@ -21,6 +21,7 @@ import { StockSubscription } from '@domain/entities/stock-subscription.entity';
 import { MeetingNotFoundException } from '@application/exceptions/meeting-not-found.exception';
 import { BusinessRuleError } from '@domain/errors/business-rule.error';
 import { LedgerEntry } from '@domain/entities/ledger-entry.entity';
+import type { RevaluationSnapshot } from '@domain/entities/revaluation-snapshot.entity';
 import { INVESTMENT_IN_STOCKS_ACCOUNT } from '@domain/constants/account-types';
 
 describe('RecordRevaluationUseCase', () => {
@@ -1047,5 +1048,84 @@ describe('RecordRevaluationUseCase', () => {
     expect(Math.round(totalDebits * 100) / 100).toBe(
       Math.round(totalCredits * 100) / 100,
     );
+  });
+
+  it('should persist immutable RevaluationSnapshot inside transaction with exact rounded stock state', async () => {
+    const meetingId = '550e8400-e29b-41d4-a716-446655440000';
+    const dto: RecordRevaluationDto = { meetingId };
+    const meeting = Meeting.create({
+      date: new Date('2024-01-15'),
+    });
+
+    const stock = Stock.create({
+      type: 'Acción Ordinaria',
+      value: 500000,
+      monthlyContribution: 25000,
+      isGuaranteed: false,
+    });
+
+    const snapshotRepo = {
+      findByOperationId: jest.fn(),
+      findByMeetingId: jest.fn(),
+      save: jest.fn((snapshot: RevaluationSnapshot) =>
+        Promise.resolve(snapshot),
+      ),
+    };
+
+    const useCaseWithSnapshot = new RecordRevaluationUseCase(
+      meetingRepository,
+      operationRepository,
+      ledgerEntryRepository,
+      stockRepository,
+      stockSubscriptionRepository,
+      stockValueHistoryRepository,
+      pendingMemberPaymentRepository,
+      transactionManager,
+      assetRevaluationDomainService,
+      balanceValidator,
+      snapshotRepo,
+    );
+
+    meetingRepository.findById.mockResolvedValue(meeting);
+    operationRepository.findByMeetingAndType.mockResolvedValue([]);
+    assetRevaluationDomainService.calculateRevaluationData.mockResolvedValue({
+      totalContributions: 500000,
+      totalInterest: 100000,
+      totalToDistribute: 600000,
+      details: [
+        {
+          stockId: stock.id,
+          type: 'Acción Ordinaria',
+          isGuaranteed: false,
+          totalShares: 20,
+          previousValue: 500000,
+          growthFromContributions: 25000,
+          growthFromInterest: 5000,
+          totalGrowthPerShare: 30000,
+          estimatedGrowthFromContributions: 25000,
+          newValue: 530000,
+        },
+      ],
+      totalMandatoryContributions: 40000,
+      mandatoryContributionsByType: [
+        { mandatoryContributionId: 'mc-1', total: 40000 },
+      ],
+    });
+    operationRepository.save.mockImplementation((op) => Promise.resolve(op));
+    stockRepository.findByIds.mockResolvedValue([stock]);
+    stockValueHistoryRepository.saveMany.mockResolvedValue([]);
+    stockRepository.saveMany.mockResolvedValue([stock]);
+    ledgerEntryRepository.saveMany.mockResolvedValue([]);
+
+    const result = await useCaseWithSnapshot.execute(dto);
+
+    expect(result.status).toBe('executed');
+    expect(snapshotRepo.save).toHaveBeenCalledTimes(1);
+    const savedSnapshot = snapshotRepo.save.mock.calls[0][0];
+    expect(savedSnapshot.meetingId).toBe(meetingId);
+    expect(savedSnapshot.operationId).toBe(result.operationId);
+    expect(savedSnapshot.snapshotData.details[0].totalShares).toBe(20);
+    expect(savedSnapshot.snapshotData.details[0].newValue).toBe(530000);
+    expect(savedSnapshot.snapshotData.totalMandatoryContributions).toBe(40000);
   });
 });

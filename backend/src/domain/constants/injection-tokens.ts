@@ -26,3 +26,6 @@ export const LOAN_TYPE_REPOSITORY = Symbol('LoanTypeRepository');
 export const STOCK_TYPE_REPOSITORY = Symbol('StockTypeRepository');
 export const CRYPTO_SERVICE = Symbol('CryptoService');
 export const AUDIT_LOG_REPOSITORY = Symbol('AuditLogRepository');
+export const REVALUATION_SNAPSHOT_REPOSITORY = Symbol(
+  'RevaluationSnapshotRepository',
+);

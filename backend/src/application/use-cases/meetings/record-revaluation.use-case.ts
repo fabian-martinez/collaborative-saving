@@ -6,14 +6,19 @@ import { StockRepository } from '@domain/ports/repositories/stock-repository.por
 import { StockSubscriptionRepository } from '@domain/ports/repositories/stock-subscription-repository.port';
 import { StockSubscription } from '@domain/entities/stock-subscription.entity';
 import { StockValueHistoryRepository } from '@domain/ports/repositories/stock-value-history-repository.port';
+import { RevaluationSnapshotRepository } from '@domain/ports/repositories/revaluation-snapshot-repository.port';
 import { PendingMemberPaymentRepository } from '@domain/ports/repositories/pending-member-payment-repository.port';
 import { TransactionManager } from '@domain/ports/services/transaction-manager.port';
-import { AssetRevaluationDomainService } from '@domain/services/asset-revaluation.service';
+import {
+  AssetRevaluationDomainService,
+  RevaluationCalculationResult,
+} from '@domain/services/asset-revaluation.service';
 import { OperationType } from '@domain/enums/operation-type.enum';
 import { Operation } from '@domain/entities/operation.entity';
 import { LedgerEntry } from '@domain/entities/ledger-entry.entity';
 import { LedgerEntryRepository } from '@domain/ports/repositories/ledger-entry-repository.port';
 import { StockValueHistory } from '@domain/entities/stock-value-history.entity';
+import { RevaluationSnapshot } from '@domain/entities/revaluation-snapshot.entity';
 import { PendingMemberPayment } from '@domain/entities/pending-member-payment.entity';
 import { PendingMemberPaymentType } from '@domain/entities/pending-member-payment.entity';
 import { Stock, StockBehavior } from '@domain/entities/stock.entity';
@@ -42,6 +47,7 @@ export class RecordRevaluationUseCase {
     private readonly transactionManager: TransactionManager,
     private readonly assetRevaluationDomainService: AssetRevaluationDomainService,
     private readonly balanceValidator: OperationBalanceValidator,
+    private readonly revaluationSnapshotRepository?: RevaluationSnapshotRepository,
   ) {}
 
   async execute(dto: RecordRevaluationDto): Promise<RevaluationResultDto> {
@@ -109,6 +115,7 @@ export class RecordRevaluationUseCase {
       // 2. Crear historiales y actualizar valores de acciones
       const stockHistories: StockValueHistory[] = [];
       const stockUpdates: Array<{ stockId: string; newValue: number }> = [];
+      const persistedDetails: RevaluationCalculationResult['details'] = [];
 
       // ⚡ Bolt: Cache stocks for O(1) lookups instead of N+1 database queries
       const uniqueStockIds = Array.from(new Set(details.map((d) => d.stockId)));
@@ -166,6 +173,22 @@ export class RecordRevaluationUseCase {
         stockUpdates.push({
           stockId: detail.stockId,
           newValue: roundedNewValue,
+        });
+        persistedDetails.push({
+          stockId: detail.stockId,
+          type: detail.type,
+          isGuaranteed: detail.isGuaranteed,
+          totalShares: detail.totalShares,
+          previousValue,
+          growthFromContributions,
+          growthFromInterest,
+          totalGrowthPerShare,
+          estimatedGrowthFromContributions:
+            detail.estimatedGrowthFromContributions,
+          newValue: roundedNewValue,
+          ...(detail.dividendsGenerated !== undefined
+            ? { dividendsGenerated: detail.dividendsGenerated }
+            : {}),
         });
       }
 
@@ -384,9 +407,30 @@ export class RecordRevaluationUseCase {
         await this.pendingMemberPaymentRepository.saveMany(pendingPayments);
       }
 
+      // 5. Persistir snapshot inmutable de los cálculos generados para esta reunión
+      const snapshotData: RevaluationCalculationResult = {
+        totalContributions: calculationResult.totalContributions,
+        totalInterest: calculationResult.totalInterest,
+        totalToDistribute: calculationResult.totalToDistribute,
+        details: persistedDetails.sort((a, b) => a.type.localeCompare(b.type)),
+        totalMandatoryContributions:
+          calculationResult.totalMandatoryContributions,
+        mandatoryContributionsByType:
+          calculationResult.mandatoryContributionsByType.map((m) => ({ ...m })),
+      };
+
+      if (this.revaluationSnapshotRepository) {
+        const snapshot = RevaluationSnapshot.create({
+          meetingId: dto.meetingId,
+          operationId,
+          snapshotData,
+        });
+        await this.revaluationSnapshotRepository.save(snapshot);
+      }
+
       // Retornar resultado
       return {
-        ...calculationResult,
+        ...snapshotData,
         status: 'executed',
         executedAt: meeting.date.toISOString(),
         operationId,

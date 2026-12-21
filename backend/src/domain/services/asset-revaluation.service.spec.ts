@@ -1008,5 +1008,141 @@ describe('AssetRevaluationDomainService', () => {
       expect(result.totalMandatoryContributions).toBe(500);
       expect(result.totalToDistribute).toBe(800); // 300 + 500
     });
+
+    it('should return persisted immutable snapshot directly without querying live subscriptions or ledger entries', async () => {
+      const { RevaluationSnapshot } =
+        await import('../entities/revaluation-snapshot.entity');
+      const operationId = 'operation-snapshot-1';
+      const meetingId = '550e8400-e29b-41d4-a716-446655440000';
+      const snapshotPayload = {
+        totalContributions: 500000,
+        totalInterest: 120000,
+        totalToDistribute: 620000,
+        details: [
+          {
+            stockId: 'stock-1',
+            type: 'Ordinaria',
+            isGuaranteed: false,
+            totalShares: 25,
+            previousValue: 500000,
+            growthFromContributions: 20000,
+            growthFromInterest: 4800,
+            totalGrowthPerShare: 24800,
+            estimatedGrowthFromContributions: 20000,
+            newValue: 524800,
+          },
+        ],
+        totalMandatoryContributions: 80000,
+        mandatoryContributionsByType: [
+          { mandatoryContributionId: 'mc-1', total: 80000 },
+        ],
+      };
+
+      const snapshotRepo = {
+        findByOperationId: jest.fn().mockResolvedValue(
+          RevaluationSnapshot.create({
+            meetingId,
+            operationId,
+            snapshotData: snapshotPayload,
+          }),
+        ),
+        findByMeetingId: jest.fn(),
+        save: jest.fn(),
+      };
+
+      const serviceWithSnapshots = new AssetRevaluationDomainService(
+        meetingRepository,
+        ledgerEntryRepository,
+        stockRepository,
+        stockSubscriptionRepository,
+        loanRepository,
+        operationRepository,
+        stockValueHistoryRepository,
+        snapshotRepo,
+      );
+
+      const result = await serviceWithSnapshots.getExecutedRevaluationData(
+        operationId,
+        meetingId,
+      );
+
+      expect(snapshotRepo.findByOperationId).toHaveBeenCalledWith(operationId);
+      expect(result).toEqual(snapshotPayload);
+      expect(
+        jest.spyOn(stockValueHistoryRepository, 'findByOperation'),
+      ).not.toHaveBeenCalled();
+      expect(
+        jest.spyOn(stockSubscriptionRepository, 'findByStock'),
+      ).not.toHaveBeenCalled();
+      expect(
+        jest.spyOn(ledgerEntryRepository, 'findByMeeting'),
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should exclude revaluation operation entries when summing mandatory contributions in legacy fallback', async () => {
+      const operationId = 'operation-reval-1';
+      const meetingId = '550e8400-e29b-41d4-a716-446655440000';
+
+      const stock = Stock.create({
+        type: 'regular',
+        value: 100,
+        monthlyContribution: 10,
+        isGuaranteed: false,
+      });
+
+      const stockHistory = StockValueHistory.create({
+        stockId: stock.id,
+        operationId,
+        previousValue: 100,
+        growthFromContributions: 5,
+        growthFromInterest: 3,
+        totalGrowthPerShare: 8,
+        newValue: 108,
+      });
+
+      const monthlyPaymentOperation = Operation.create({
+        meetingId,
+        type: 'MONTHLY_PAYMENT' as OperationType,
+        date: new Date('2024-01-15'),
+      });
+
+      const collectedMandatoryEntry = LedgerEntry.create({
+        operationId: monthlyPaymentOperation.id,
+        accountType: MANDATORY_CONTRIBUTION_INCOME_ACCOUNT,
+        amount: -500,
+        mandatoryContributionId: 'mandatory-1',
+      });
+
+      // Entry written by RecordRevaluationUseCase itself — must NOT be double-counted
+      const revaluationMandatoryEntry = LedgerEntry.create({
+        operationId,
+        accountType: MANDATORY_CONTRIBUTION_INCOME_ACCOUNT,
+        amount: 500,
+        mandatoryContributionId: 'mandatory-1',
+      });
+
+      stockValueHistoryRepository.findByOperation.mockResolvedValue([
+        stockHistory,
+      ]);
+      stockRepository.findAll.mockResolvedValue([stock]);
+      stockSubscriptionRepository.findByStock.mockResolvedValue([]);
+      ledgerEntryRepository.findByMeeting.mockResolvedValue([
+        collectedMandatoryEntry,
+        revaluationMandatoryEntry,
+      ]);
+      operationRepository.findByMeeting.mockResolvedValue([
+        monthlyPaymentOperation,
+      ]);
+
+      const result = await service.getExecutedRevaluationData(
+        operationId,
+        meetingId,
+      );
+
+      expect(result.totalMandatoryContributions).toBe(500);
+      expect(result.mandatoryContributionsByType).toEqual([
+        { mandatoryContributionId: 'mandatory-1', total: 500 },
+      ]);
+    });
   });
 });
