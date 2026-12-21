@@ -58,12 +58,56 @@ describe('TypeOrmRevaluationSnapshotRepository', () => {
     expect(result?.operationId).toBe('op-1');
   });
 
+  it('should return null when snapshot is not found by operationId', async () => {
+    typeOrmRepo.findOne.mockResolvedValue(null);
+
+    const result = await repository.findByOperationId('missing-op');
+
+    expect(result).toBeNull();
+  });
+
+  it('should find snapshot by meetingId', async () => {
+    const entity = {
+      id: 'snap-1',
+      meetingId: 'meeting-1',
+      operationId: 'op-1',
+      snapshotData,
+      createdAt: new Date('2026-12-20T18:00:00.000Z'),
+    } as RevaluationSnapshotEntity;
+    typeOrmRepo.findOne.mockResolvedValue(entity);
+
+    const result = await repository.findByMeetingId('meeting-1');
+
+    expect(result).toBeInstanceOf(RevaluationSnapshotDomain);
+    expect(result?.meetingId).toBe('meeting-1');
+  });
+
   it('should return null when snapshot is not found by meetingId', async () => {
     typeOrmRepo.findOne.mockResolvedValue(null);
 
     const result = await repository.findByMeetingId('missing-meeting');
 
     expect(result).toBeNull();
+  });
+
+  it('should save snapshot using default repository when no active transaction exists', async () => {
+    typeOrmRepo.create.mockImplementation(
+      (data) => data as RevaluationSnapshotEntity,
+    );
+    typeOrmRepo.save.mockImplementation((entity) =>
+      Promise.resolve(entity as RevaluationSnapshotEntity),
+    );
+
+    const domain = RevaluationSnapshotDomain.create({
+      meetingId: 'meeting-1',
+      operationId: 'op-1',
+      snapshotData,
+    });
+
+    const saved = await repository.save(domain);
+
+    expect(saved).toBeInstanceOf(RevaluationSnapshotDomain);
+    expect(saved.operationId).toBe('op-1');
   });
 
   it('should save snapshot using active transaction query runner when present', async () => {

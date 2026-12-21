@@ -7,12 +7,8 @@ import {
   Entity,
   Column,
   PrimaryGeneratedColumn,
-  ManyToOne,
-  JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { Meeting } from './meeting.entity';
-import { Operation } from './operation.entity';
 import type { RevaluationCalculationResult } from '@domain/services/asset-revaluation.service';
 
 @Entity({ name: 'revaluation_snapshots' })
@@ -31,12 +27,4 @@ export class RevaluationSnapshot {
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
-
-  @ManyToOne(() => Meeting)
-  @JoinColumn({ name: 'meeting_id' })
-  meeting: Meeting;
-
-  @ManyToOne(() => Operation)
-  @JoinColumn({ name: 'operation_id' })
-  operation: Operation;
 }

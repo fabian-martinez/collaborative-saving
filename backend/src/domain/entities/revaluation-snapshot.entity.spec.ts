@@ -63,7 +63,7 @@ describe('RevaluationSnapshot', () => {
     expect(snapshot.snapshotData).toEqual(sampleData);
   });
 
-  it('should throw when required identifiers are missing', () => {
+  it('should throw when required identifiers or snapshotData are missing', () => {
     expect(() =>
       RevaluationSnapshot.create({
         meetingId: '',
@@ -79,5 +79,74 @@ describe('RevaluationSnapshot', () => {
         snapshotData: sampleData,
       }),
     ).toThrow('RevaluationSnapshot operationId is required');
+
+    expect(
+      () =>
+        new RevaluationSnapshot(
+          'snap-invalid',
+          'meeting-1',
+          'op-1',
+          null as unknown as RevaluationCalculationResult,
+          new Date(),
+        ),
+    ).toThrow('RevaluationSnapshot snapshotData with details is required');
+  });
+
+  it('should preserve dividendsGenerated and Date created_at when reconstructing from persistence', () => {
+    const createdAt = new Date('2026-12-20T18:00:00.000Z');
+    const dataWithDividends: RevaluationCalculationResult = {
+      ...sampleData,
+      details: [
+        {
+          ...sampleData.details[0],
+          dividendsGenerated: 12500,
+        },
+      ],
+    };
+
+    const snapshot = RevaluationSnapshot.fromPersistence({
+      id: 'snap-div',
+      meeting_id: 'meeting-1',
+      operation_id: 'op-1',
+      snapshot_data: dataWithDividends,
+      created_at: createdAt,
+    });
+
+    expect(snapshot.createdAt).toBe(createdAt);
+    expect(snapshot.snapshotData.details[0].dividendsGenerated).toBe(12500);
+  });
+
+  it('should normalize zero and missing optional fields cleanly when cloning snapshot data', () => {
+    const zeroData = {
+      totalContributions: 0,
+      totalInterest: 0,
+      totalToDistribute: 0,
+      details: [
+        {
+          stockId: 'stock-zero',
+          type: 'Cero',
+          isGuaranteed: false,
+          totalShares: 0,
+          previousValue: 0,
+          growthFromContributions: 0,
+          growthFromInterest: 0,
+          totalGrowthPerShare: 0,
+          estimatedGrowthFromContributions: 0,
+          newValue: 0,
+        },
+      ],
+      totalMandatoryContributions: 0,
+      mandatoryContributionsByType: [
+        { mandatoryContributionId: 'mc-zero', total: 0 },
+      ],
+    } as RevaluationCalculationResult;
+
+    const snapshot = RevaluationSnapshot.create({
+      meetingId: 'meeting-zero',
+      operationId: 'op-zero',
+      snapshotData: zeroData,
+    });
+
+    expect(snapshot.snapshotData).toEqual(zeroData);
   });
 });
