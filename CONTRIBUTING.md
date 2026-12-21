@@ -17,6 +17,11 @@ Para asegurar la trazabilidad y calidad, cada cambio debe seguir este flujo estr
 6. **Crear Pull Request (PR)**: Abre un PR hacia la rama `main` en GitHub.
     - Vincula el issue en la descripción usando la palabra clave `Closes #numero-del-issue`.
     - Asegúrate de que los tests automáticos (GitHub Actions) pasen exitosamente.
+    - Si el PR incluye **nuevos endpoints, cambios de contrato API o migraciones TypeORM**, valídalo previamente en el ambiente intermedio (**`staging`**):
+      - Verifica `GET <staging-backend>/health` (`200 OK`) y revisa las migraciones aplicadas en el branch `staging` de Neon Postgres.
+      - Confirma que los frontends de preview/staging (`frontend-v2` y `frontend-mobile`) consuman `VITE_API_URL_STAGING` sin errores `404` ni CORS.
+      - Prueba el flujo de Magic Link en las URLs de staging sin errores `UNAUTHORIZED_DOMAIN`.
+      - Consulta la configuración completa y matriz de secretos en [`docs/infrastructure.md`](./docs/infrastructure.md).
 
 ## 🔱 Gestión de Tareas (GitHub Issues y Projects)
 
