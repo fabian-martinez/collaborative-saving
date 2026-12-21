@@ -8,6 +8,7 @@ import { Stock } from '@infrastructure/typeorm/entities/stock.entity';
 import { StockSubscription } from '@infrastructure/typeorm/entities/stock-subscription.entity';
 import { Loan } from '@infrastructure/typeorm/entities/loan.entity';
 import { StockValueHistory } from '@infrastructure/typeorm/entities/stock-value-history.entity';
+import { RevaluationSnapshot } from '@infrastructure/typeorm/entities/revaluation-snapshot.entity';
 import { PendingMemberPayment } from '@infrastructure/typeorm/entities/pending-member-payment.entity';
 import { LoanTransactionDetail } from '@infrastructure/typeorm/entities/loan-transaction-detail.entity';
 import { Member } from '@infrastructure/typeorm/entities/member.entity';
@@ -43,6 +44,7 @@ import { TypeOrmStockRepository } from '@infrastructure/typeorm/repositories/typ
 import { TypeOrmStockSubscriptionRepository } from '@infrastructure/typeorm/repositories/typeorm-stock-subscription.repository';
 import { TypeOrmLoanRepository } from '@infrastructure/typeorm/repositories/typeorm-loan.repository';
 import { TypeOrmStockValueHistoryRepository } from '@infrastructure/typeorm/repositories/typeorm-stock-value-history.repository';
+import { TypeOrmRevaluationSnapshotRepository } from '@infrastructure/typeorm/repositories/typeorm-revaluation-snapshot.repository';
 import { TypeOrmPendingMemberPaymentRepository } from '@infrastructure/typeorm/repositories/typeorm-pending-member-payment.repository';
 import { TypeOrmTransactionManager } from '@infrastructure/services/transaction-manager/typeorm-transaction-manager.service';
 import { TypeOrmMemberRepository } from '@infrastructure/typeorm/repositories/typeorm-member.repository';
@@ -58,6 +60,7 @@ import { StockRepository } from '@domain/ports/repositories/stock-repository.por
 import { StockSubscriptionRepository } from '@domain/ports/repositories/stock-subscription-repository.port';
 import { LoanRepository } from '@domain/ports/repositories/loan-repository.port';
 import { StockValueHistoryRepository } from '@domain/ports/repositories/stock-value-history-repository.port';
+import { RevaluationSnapshotRepository } from '@domain/ports/repositories/revaluation-snapshot-repository.port';
 import { PendingMemberPaymentRepository } from '@domain/ports/repositories/pending-member-payment-repository.port';
 import { TransactionManager } from '@domain/ports/services/transaction-manager.port';
 import { MemberRepository } from '@domain/ports/repositories/member-repository.port';
@@ -72,6 +75,7 @@ import {
   STOCK_SUBSCRIPTION_REPOSITORY,
   LOAN_REPOSITORY,
   STOCK_VALUE_HISTORY_REPOSITORY,
+  REVALUATION_SNAPSHOT_REPOSITORY,
   PENDING_MEMBER_PAYMENT_REPOSITORY,
   TRANSACTION_MANAGER,
   MEMBER_REPOSITORY,
@@ -89,6 +93,7 @@ import {
       StockSubscription,
       Loan,
       StockValueHistory,
+      RevaluationSnapshot,
       PendingMemberPayment,
       LoanTransactionDetail,
       Member,
@@ -127,6 +132,10 @@ import {
       useClass: TypeOrmStockValueHistoryRepository,
     },
     {
+      provide: REVALUATION_SNAPSHOT_REPOSITORY,
+      useClass: TypeOrmRevaluationSnapshotRepository,
+    },
+    {
       provide: PENDING_MEMBER_PAYMENT_REPOSITORY,
       useClass: TypeOrmPendingMemberPaymentRepository,
     },
@@ -154,6 +163,7 @@ import {
         loanRepo: LoanRepository,
         operationRepo: OperationRepository,
         stockValueHistoryRepo: StockValueHistoryRepository,
+        revaluationSnapshotRepo: RevaluationSnapshotRepository,
       ) =>
         new AssetRevaluationDomainService(
           meetingRepo,
@@ -163,6 +173,7 @@ import {
           loanRepo,
           operationRepo,
           stockValueHistoryRepo,
+          revaluationSnapshotRepo,
         ),
       inject: [
         MEETING_REPOSITORY,
@@ -172,6 +183,7 @@ import {
         LOAN_REPOSITORY,
         OPERATION_REPOSITORY,
         STOCK_VALUE_HISTORY_REPOSITORY,
+        REVALUATION_SNAPSHOT_REPOSITORY,
       ],
     },
     OperationBalanceValidator,
@@ -449,6 +461,7 @@ import {
         transactionManager: TransactionManager,
         revaluationService: AssetRevaluationDomainService,
         balanceValidator: OperationBalanceValidator,
+        revaluationSnapshotRepo: RevaluationSnapshotRepository,
       ) =>
         new RecordRevaluationUseCase(
           meetingRepo,
@@ -461,6 +474,7 @@ import {
           transactionManager,
           revaluationService,
           balanceValidator,
+          revaluationSnapshotRepo,
         ),
       inject: [
         MEETING_REPOSITORY,
@@ -473,6 +487,7 @@ import {
         TRANSACTION_MANAGER,
         AssetRevaluationDomainService,
         OperationBalanceValidator,
+        REVALUATION_SNAPSHOT_REPOSITORY,
       ],
     },
     {

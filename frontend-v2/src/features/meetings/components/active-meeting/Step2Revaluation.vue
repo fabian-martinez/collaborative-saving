@@ -22,10 +22,34 @@
         <div class="space-y-3.5 flex-1 flex flex-col min-h-0 overflow-hidden">
           <!-- Title & Subtitle -->
           <div class="flex-shrink-0">
-            <h2 class="text-base font-bold text-base-content">Cálculo de Revalorización (Paso 2)</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-base-content">Cálculo de Revalorización (Paso 2)</h2>
+              <span
+                v-if="isExecuted"
+                class="badge badge-success badge-sm font-semibold"
+              >
+                Snapshot Ejecutado
+              </span>
+            </div>
             <p class="text-xs text-base-content/60 mt-0.5">
-              Revisa la distribución de excedentes e intereses recaudados en el periodo y ejecuta la revalorización de acciones.
+              {{
+                isExecuted
+                  ? 'Mostrando el snapshot inmutable del estado de las acciones generado al confirmar la revalorización.'
+                  : 'Revisa la distribución de excedentes e intereses recaudados en el periodo y ejecuta la revalorización de acciones.'
+              }}
             </p>
+          </div>
+
+          <!-- Executed Snapshot Banner -->
+          <div
+            v-if="isExecuted"
+            role="status"
+            class="alert alert-success alert-soft py-2 px-3 text-xs flex-shrink-0"
+          >
+            <span>
+              <strong>Revalorización confirmada:</strong> estos cálculos corresponden al snapshot congelado de las acciones en el fondo
+              <span v-if="formattedExecutedAt">({{ formattedExecutedAt }})</span> y no se recalcularán ante cambios posteriores.
+            </span>
           </div>
 
           <!-- Summary Cards -->
@@ -57,10 +81,10 @@
           <button
             class="btn btn-block bg-teal-850 hover:bg-teal-900 text-white font-semibold rounded-lg text-xs border-0 py-2.5 flex-shrink-0 mt-1"
             @click="execute"
-            :disabled="isExecuting || store.revaluationExecuted"
+            :disabled="isExecuting || isExecuted"
           >
             <span v-if="isExecuting" class="loading loading-spinner loading-xs"></span>
-            <span v-else>{{ store.revaluationExecuted ? 'Revalorización Ejecutada con Éxito' : 'Confirmar y Ejecutar Revalorización' }}</span>
+            <span v-else>{{ isExecuted ? 'Revalorización Ejecutada (Snapshot Guardado)' : 'Confirmar y Ejecutar Revalorización' }}</span>
           </button>
 
           <!-- Scrollable Detailed Table Section at the bottom -->
@@ -367,11 +391,12 @@
             <button
               class="btn btn-block bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-xs border-0 py-2.5"
               @click="goToNextStep"
-              :disabled="!store.revaluationExecuted"
+              :disabled="!isExecuted"
             >
               Siguiente Paso: Compra Acciones
             </button>
             <button
+              v-if="!isExecuted"
               class="btn btn-block btn-outline border-base-300 hover:bg-base-200 hover:text-base-content text-xs font-semibold rounded-lg py-2.5"
               @click="saveDraft"
             >
@@ -411,6 +436,26 @@ const emit = defineEmits<{
 }>()
 
 // Computed Properties for Layout calculations
+const isExecuted = computed(() => {
+  return previewData.value?.status === 'executed' || store.revaluationExecuted
+})
+
+const formattedExecutedAt = computed(() => {
+  const raw = previewData.value?.executed_at
+  if (!raw) return null
+  try {
+    return new Date(raw).toLocaleString('es-CO', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  } catch {
+    return String(raw)
+  }
+})
+
 const totalShares = computed(() => {
   if (!previewData.value) return 0
   return previewData.value.details.reduce((sum, d) => sum + d.total_shares, 0)
@@ -518,9 +563,10 @@ async function fetchPreview() {
   try {
     // Cargar primero los aportes obligatorios para tener los nombres disponibles
     mandatoryContributions.value = await contributionsApi.getContributions()
-    // Luego cargar el preview de la revalorización
+    // Luego cargar el preview o snapshot ejecutado de la revalorización
     const data = await meetingsApi.getRevaluationPreview(store.meetingId)
     previewData.value = data
+    store.setRevaluationExecuted(data.status === 'executed')
     
     // Cargar nombres de aportes obligatorios
     if (data.mandatory_contributions_by_type && data.mandatory_contributions_by_type.length > 0) {
@@ -547,8 +593,10 @@ async function fetchPreview() {
 }
 
 async function execute() {
-  if (!store.meetingId) {
-    toast.error('Error: No hay ID de reunión activa.')
+  if (!store.meetingId || isExecuted.value) {
+    if (!store.meetingId) {
+      toast.error('Error: No hay ID de reunión activa.')
+    }
     return
   }
 
@@ -556,7 +604,8 @@ async function execute() {
   errorMessage.value = ''
 
   try {
-    await meetingsApi.confirmRevaluation(store.meetingId)
+    const executedData = await meetingsApi.confirmRevaluation(store.meetingId)
+    previewData.value = executedData
     store.setRevaluationExecuted(true)
     toast.success('Revalorización ejecutada con éxito.')
   } catch (err) {
