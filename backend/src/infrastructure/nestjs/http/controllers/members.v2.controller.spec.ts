@@ -1965,5 +1965,76 @@ describe('MembersV2Controller', () => {
         ],
       });
     });
+
+    it('should return null active_meeting_date when no active meeting exists', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const handler = (
+        controller as unknown as {
+          getMemberNextSettlementQuery: jest.Mocked<GetMemberNextSettlementQueryHandler>;
+        }
+      ).getMemberNextSettlementQuery;
+
+      handler.execute.mockResolvedValue({
+        settlementContext: 'no_active_meeting',
+        hasActiveMeeting: false,
+        hasPaidInActiveMeeting: false,
+        isEstimate: true,
+        activeMeetingId: null,
+        activeMeetingDate: null,
+        totalAmount: 0,
+        dues: [],
+      });
+
+      const response = await controller.getNextSettlement(memberId);
+
+      expect(response).toEqual({
+        settlement_context: 'no_active_meeting',
+        has_active_meeting: false,
+        has_paid_in_active_meeting: false,
+        is_estimate: true,
+        active_meeting_id: null,
+        active_meeting_date: null,
+        total_amount: 0,
+        dues: [],
+      });
+    });
+  });
+
+  describe('getDues', () => {
+    it('should map member dues to snake_case HTTP DTOs', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const handler = (
+        controller as unknown as {
+          getMemberDuesQuery: jest.Mocked<GetMemberDuesForActiveMeetingQueryHandler>;
+        }
+      ).getMemberDuesQuery;
+
+      handler.execute.mockResolvedValue([
+        {
+          type: PaymentType.MANDATORY_CONTRIBUTION,
+          description: 'Solidaridad',
+          amount: 10000,
+          referenceId: 'mc-1',
+        },
+      ]);
+
+      const executeSpy = jest.spyOn(handler, 'execute');
+      const response = await controller.getDues(memberId);
+
+      expect(executeSpy).toHaveBeenCalledWith(memberId);
+      expect(response).toEqual([
+        {
+          type: PaymentType.MANDATORY_CONTRIBUTION,
+          description: 'Solidaridad',
+          amount: 10000,
+          reference_id: 'mc-1',
+          details: undefined,
+          monthly_contribution: undefined,
+          stock_quantity: undefined,
+          novelty_comment: undefined,
+          creation_date: undefined,
+        },
+      ]);
+    });
   });
 });

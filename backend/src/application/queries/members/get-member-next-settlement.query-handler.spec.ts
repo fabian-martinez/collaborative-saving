@@ -441,4 +441,26 @@ describe('GetMemberNextSettlementQueryHandler', () => {
     );
     expect(result.totalAmount).toBe(10000);
   });
+
+  it('should handle active meeting when member has no active loans', async () => {
+    memberRepository.findById.mockResolvedValue(createMember());
+    meetingRepository.findActive.mockResolvedValue(createActiveMeeting());
+    mandatoryContributionRepository.findAll.mockResolvedValue([
+      MandatoryContribution.create({ assetType: 'Solidaridad', value: 10000 }),
+    ]);
+    stockSubscriptionRepository.findActiveByMember.mockResolvedValue([]);
+    loanRepository.findActiveByMember.mockResolvedValue([]);
+    operationRepository.findByMember.mockResolvedValue([]);
+    calculateMemberInsuranceUseCase.execute.mockResolvedValue({
+      insuranceAmount: 0,
+    });
+
+    const result = await queryHandler.execute(memberId);
+
+    expect(result.settlementContext).toBe('active_meeting_pending');
+    expect(result.hasActiveMeeting).toBe(true);
+    expect(result.hasPaidInActiveMeeting).toBe(false);
+    expect(result.isEstimate).toBe(false);
+    expect(result.totalAmount).toBe(10000);
+  });
 });
