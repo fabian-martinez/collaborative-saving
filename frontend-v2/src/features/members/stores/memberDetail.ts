@@ -4,6 +4,8 @@ import {
   membersApi,
   type Member,
   type MemberDue,
+  type MemberNextSettlement,
+  type SettlementContext,
   type MemberPayment,
   type MemberPurchase,
   type Loan,
@@ -42,6 +44,7 @@ export interface NextDueInfo {
 
 export const useMemberDetailStore = defineStore('memberDetail', () => {
   const member = ref<Member | null>(null)
+  const nextSettlement = ref<MemberNextSettlement | null>(null)
   const dues = ref<MemberDue[]>([])
   const payments = ref<MemberPayment[]>([])
   const purchases = ref<MemberPurchase[]>([])
@@ -98,6 +101,18 @@ export const useMemberDetailStore = defineStore('memberDetail', () => {
       return sum + (isNaN(amount) ? 0 : amount)
     }, 0)
     return isNaN(total) || !isFinite(total) ? 0 : total
+  })
+
+  const settlementContext = computed<SettlementContext>(() => {
+    return nextSettlement.value?.settlement_context ?? 'no_active_meeting'
+  })
+
+  const hasPaidInActiveMeeting = computed(() => {
+    return nextSettlement.value?.has_paid_in_active_meeting ?? false
+  })
+
+  const isNextMeetingEstimate = computed(() => {
+    return nextSettlement.value?.is_estimate ?? true
   })
 
   const totalStockUnits = computed(() => {
@@ -229,7 +244,9 @@ export const useMemberDetailStore = defineStore('memberDetail', () => {
 
   async function fetchDues(memberId: string) {
     try {
-      dues.value = await membersApi.getMemberDues(memberId)
+      const settlement = await membersApi.getMemberNextSettlement(memberId)
+      nextSettlement.value = settlement
+      dues.value = settlement.dues || []
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Error al cargar cuotas'
       throw e
@@ -357,6 +374,7 @@ export const useMemberDetailStore = defineStore('memberDetail', () => {
 
   function reset() {
     member.value = null
+    nextSettlement.value = null
     dues.value = []
     payments.value = []
     purchases.value = []
@@ -374,6 +392,7 @@ export const useMemberDetailStore = defineStore('memberDetail', () => {
   return {
     // States
     member,
+    nextSettlement,
     dues,
     payments,
     purchases,
@@ -402,6 +421,9 @@ export const useMemberDetailStore = defineStore('memberDetail', () => {
     activeLoansCount,
     activeLoansTotalAmount,
     totalPendingDues,
+    settlementContext,
+    hasPaidInActiveMeeting,
+    isNextMeetingEstimate,
     lastPaymentDate,
     nextDueInfo,
     accumulatedInsurance,

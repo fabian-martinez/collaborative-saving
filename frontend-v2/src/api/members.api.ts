@@ -56,6 +56,22 @@ export interface MemberDue {
   creation_date?: string
 }
 
+export type SettlementContext =
+  | 'active_meeting_pending'
+  | 'next_meeting_estimate'
+  | 'no_active_meeting'
+
+export interface MemberNextSettlement {
+  settlement_context: SettlementContext
+  has_active_meeting: boolean
+  has_paid_in_active_meeting: boolean
+  is_estimate: boolean
+  active_meeting_id: string | null
+  active_meeting_date: string | null
+  total_amount: number
+  dues: MemberDue[]
+}
+
 export interface MemberPaymentEntry {
   id?: string
   account_type?: string
@@ -341,6 +357,16 @@ export const membersApi = {
       return mockApi.getMemberDues(memberId)
     }
     const response = await apiClient.get<MemberDue[]>(`/v2/members/${memberId}/dues`)
+    return response.data
+  },
+
+  async getMemberNextSettlement(memberId: string): Promise<MemberNextSettlement> {
+    if (USE_MOCKS) {
+      return mockApi.getMemberNextSettlement(memberId)
+    }
+    const response = await apiClient.get<MemberNextSettlement>(
+      `/v2/members/${memberId}/next-settlement`
+    )
     return response.data
   },
 

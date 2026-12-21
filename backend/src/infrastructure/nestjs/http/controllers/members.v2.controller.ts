@@ -36,6 +36,7 @@ import { MemberDueResponseDto } from '@application/dto/members/member-due-respon
 import { GetMembersQueryHandler } from '@application/queries/members/get-members.query-handler';
 import { GetMemberDetailQueryHandler } from '@application/queries/members/get-member-detail.query-handler';
 import { GetMemberDuesForActiveMeetingQueryHandler } from '@application/queries/members/get-member-dues-for-active-meeting.query-handler';
+import { GetMemberNextSettlementQueryHandler } from '@application/queries/members/get-member-next-settlement.query-handler';
 import { GetMemberPaymentsQueryHandler } from '@application/queries/members/get-member-payments.query-handler';
 import { GetMemberPurchasesQueryHandler } from '@application/queries/members/get-member-purchases.query-handler';
 import { GetMemberStockExchangesQueryHandler } from '@application/queries/members/get-member-stock-exchanges.query-handler';
@@ -52,6 +53,7 @@ import { RecordMonthlyPaymentsResponseDto } from '@application/dto/members/recor
 import { RecordMonthlyPaymentsHttpDto } from '../dto/record-monthly-payments-http.dto';
 import { MemberResponseHttpDto } from '../dto/member-response-http.dto';
 import { MemberDueResponseHttpDto } from '../dto/member-due-response-http.dto';
+import { MemberNextSettlementResponseHttpDto } from '../dto/member-next-settlement-response-http.dto';
 import { RecordMonthlyPaymentsResponseHttpDto } from '../dto/record-monthly-payments-response-http.dto';
 import { GetMemberPaymentsQueryHttpDto } from '../dto/get-member-payments-query-http.dto';
 import { GetMemberPurchasesQueryHttpDto } from '../dto/get-member-purchases-query-http.dto';
@@ -110,6 +112,7 @@ export class MembersV2Controller {
     private readonly getMembersQuery: GetMembersQueryHandler,
     private readonly getMemberDetailQuery: GetMemberDetailQueryHandler,
     private readonly getMemberDuesQuery: GetMemberDuesForActiveMeetingQueryHandler,
+    private readonly getMemberNextSettlementQuery: GetMemberNextSettlementQueryHandler,
     private readonly getMemberPaymentsQuery: GetMemberPaymentsQueryHandler,
     private readonly getMemberPurchasesQuery: GetMemberPurchasesQueryHandler,
     private readonly getMemberStockExchangesQuery: GetMemberStockExchangesQueryHandler,
@@ -502,6 +505,46 @@ export class MembersV2Controller {
   ): Promise<MemberDueResponseHttpDto[]> {
     const dues = await this.getMemberDuesQuery.execute(id);
     return dues.map((d) => this.mapDueToHttp(d));
+  }
+
+  @Get(':id/next-settlement')
+  @ApiOperation({
+    summary: 'Get member next settlement or active meeting pending dues',
+    description:
+      'Returns the member settlement breakdown including mandatory contributions, stock fees, loan payments, and debt insurance. When an active meeting exists and the member already paid in it, returns the full estimation for the next meeting using updated post-payment balances.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The UUID of the member',
+    example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Member next settlement retrieved successfully',
+    type: MemberNextSettlementResponseHttpDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid UUID format',
+  })
+  @ApiNotFoundResponse({
+    description: 'Member not found',
+  })
+  async getNextSettlement(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<MemberNextSettlementResponseHttpDto> {
+    const result = await this.getMemberNextSettlementQuery.execute(id);
+    return {
+      settlement_context: result.settlementContext,
+      has_active_meeting: result.hasActiveMeeting,
+      has_paid_in_active_meeting: result.hasPaidInActiveMeeting,
+      is_estimate: result.isEstimate,
+      active_meeting_id: result.activeMeetingId,
+      active_meeting_date: result.activeMeetingDate
+        ? result.activeMeetingDate.toISOString()
+        : null,
+      total_amount: result.totalAmount,
+      dues: result.dues.map((d) => this.mapDueToHttp(d)),
+    };
   }
 
   private mapDueToHttp(d: MemberDueResponseDto): MemberDueResponseHttpDto {

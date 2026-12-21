@@ -79,10 +79,20 @@
       <!-- Exigible Hoy (5 cols) -->
       <div class="md:col-span-5 card bg-base-200/60 border border-base-300">
         <div class="card-body p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-base-content">Exigible Hoy</h3>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <h3 class="text-sm font-semibold text-base-content truncate">
+                {{ store.isNextMeetingEstimate ? 'Estimado Próxima Reunión' : 'Exigible Hoy' }}
+              </h3>
+              <span
+                v-if="store.hasPaidInActiveMeeting"
+                class="badge badge-success badge-xs shrink-0"
+              >
+                Pagado
+              </span>
+            </div>
             <button
-              class="btn btn-xs btn-link no-underline font-mono"
+              class="btn btn-xs btn-link no-underline font-mono shrink-0"
               @click="$emit('view-detail', 'stocks-dues', 'all')"
             >
               {{ formatCurrency(store.totalPendingDues) }} →

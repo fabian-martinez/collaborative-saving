@@ -305,13 +305,13 @@ export const mockApi = {
     await delay()
     return [
       {
-        type: 'MANDATORY_CONTRIBUTION',
+        type: 'mandatory_contribution',
         description: 'Aporte obligatorio mensual',
         amount: 50000,
         monthly_contribution: 50000
       },
       {
-        type: 'LOAN_PAYMENT',
+        type: 'loan_payment',
         description: 'Pago de préstamo',
         amount: 200000,
         reference_id: 'loan-1',
@@ -322,6 +322,29 @@ export const mockApi = {
         }
       }
     ]
+  },
+
+  async getMemberNextSettlement(memberId: string) {
+    const dues = await this.getMemberDues(memberId)
+    const { insurance_amount } = await this.getMemberInsurance(memberId)
+    if (insurance_amount > 0) {
+      dues.push({
+        type: 'insurance',
+        description: 'Seguro de deuda',
+        amount: insurance_amount
+      })
+    }
+    const totalAmount = dues.reduce((sum, d) => sum + Number(d.amount || 0), 0)
+    return {
+      settlement_context: 'no_active_meeting' as const,
+      has_active_meeting: false,
+      has_paid_in_active_meeting: false,
+      is_estimate: true,
+      active_meeting_id: null,
+      active_meeting_date: null,
+      total_amount: totalAmount,
+      dues
+    }
   },
 
   async getMemberInsurance(_memberId: string): Promise<{ insurance_amount: number }> {

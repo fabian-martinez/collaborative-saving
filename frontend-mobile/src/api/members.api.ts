@@ -137,6 +137,22 @@ export interface GetPaymentScheduleQuery {
   months?: number;
 }
 
+export type SettlementContext =
+  | 'active_meeting_pending'
+  | 'next_meeting_estimate'
+  | 'no_active_meeting';
+
+export interface MemberNextSettlement {
+  settlement_context: SettlementContext;
+  has_active_meeting: boolean;
+  has_paid_in_active_meeting: boolean;
+  is_estimate: boolean;
+  active_meeting_id: string | null;
+  active_meeting_date: string | null;
+  total_amount: number;
+  dues: MemberDue[];
+}
+
 export const membersApi = {
   async getMembers(): Promise<Member[]> {
     const response = await apiClient.get<Member[]>('/v2/members');
@@ -151,6 +167,15 @@ export const membersApi = {
   async getMemberDues(memberId: string): Promise<MemberDue[]> {
     const response = await apiClient.get<MemberDue[]>(
       `/v2/members/${memberId}/dues`
+    );
+    return response.data;
+  },
+
+  async getMemberNextSettlement(
+    memberId: string
+  ): Promise<MemberNextSettlement> {
+    const response = await apiClient.get<MemberNextSettlement>(
+      `/v2/members/${memberId}/next-settlement`
     );
     return response.data;
   },

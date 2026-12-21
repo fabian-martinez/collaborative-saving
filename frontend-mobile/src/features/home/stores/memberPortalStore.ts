@@ -11,6 +11,8 @@ import {
   stocksApi,
   type Meeting,
   type MemberDue,
+  type MemberNextSettlement,
+  type SettlementContext,
   type StockSubscription,
   type Stock,
   type Loan,
@@ -29,6 +31,7 @@ export interface GroupedStockHolding {
 export const useMemberPortalStore = defineStore('memberPortal', () => {
   // State
   const activeMeeting = ref<Meeting | null>(null);
+  const nextSettlement = ref<MemberNextSettlement | null>(null);
   const dues = ref<MemberDue[]>([]);
   const stockSubscriptions = ref<StockSubscription[]>([]);
   const stocks = ref<Stock[]>([]);
@@ -40,7 +43,30 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
   const lastFetchedMemberId = ref<string | null>(null);
 
   // Computed
-  const hasActiveMeeting = computed(() => !!activeMeeting.value);
+  const hasActiveMeeting = computed(() => {
+    if (nextSettlement.value) {
+      return nextSettlement.value.has_active_meeting;
+    }
+    return !!activeMeeting.value;
+  });
+
+  const settlementContext = computed<SettlementContext>(() => {
+    if (nextSettlement.value) {
+      return nextSettlement.value.settlement_context;
+    }
+    return activeMeeting.value ? 'active_meeting_pending' : 'no_active_meeting';
+  });
+
+  const hasPaidInActiveMeeting = computed(() => {
+    return nextSettlement.value?.has_paid_in_active_meeting ?? false;
+  });
+
+  const isNextMeetingEstimate = computed(() => {
+    if (nextSettlement.value) {
+      return nextSettlement.value.is_estimate;
+    }
+    return !activeMeeting.value;
+  });
 
   const totalDue = computed(() => {
     return dues.value.reduce((sum, due) => sum + (Number(due.amount) || 0), 0);
@@ -149,7 +175,16 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
   ): Promise<void> {
     if (!memberId) return;
 
-    if (!force && lastFetchedMemberId.value === memberId && !error.value && !loading.value && (dues.value.length > 0 || payments.value.length > 0 || stockSubscriptions.value.length > 0)) {
+    if (
+      !force &&
+      lastFetchedMemberId.value === memberId &&
+      !error.value &&
+      !loading.value &&
+      (dues.value.length > 0 ||
+        payments.value.length > 0 ||
+        stockSubscriptions.value.length > 0 ||
+        nextSettlement.value !== null)
+    ) {
       return;
     }
 
@@ -159,14 +194,14 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
     try {
       const [
         meetingRes,
-        duesRes,
+        settlementRes,
         subsRes,
         loansRes,
         paymentsRes,
         stocksRes,
       ] = await Promise.all([
         meetingsApi.getActiveMeeting().catch(() => null),
-        membersApi.getMemberDues(memberId),
+        membersApi.getMemberNextSettlement(memberId),
         membersApi.getMemberStockSubscriptions(memberId),
         membersApi.getMemberLoans(memberId),
         membersApi.getMemberPayments(memberId),
@@ -174,7 +209,8 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
       ]);
 
       activeMeeting.value = meetingRes;
-      dues.value = duesRes || [];
+      nextSettlement.value = settlementRes;
+      dues.value = settlementRes?.dues || [];
       stockSubscriptions.value = subsRes || [];
       loans.value = loansRes || [];
       payments.value = paymentsRes || [];
@@ -198,6 +234,7 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
 
   function reset(): void {
     activeMeeting.value = null;
+    nextSettlement.value = null;
     dues.value = [];
     stockSubscriptions.value = [];
     stocks.value = [];
@@ -211,6 +248,7 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
   return {
     // State
     activeMeeting,
+    nextSettlement,
     dues,
     stockSubscriptions,
     stocks,
@@ -222,6 +260,9 @@ export const useMemberPortalStore = defineStore('memberPortal', () => {
 
     // Computed
     hasActiveMeeting,
+    settlementContext,
+    hasPaidInActiveMeeting,
+    isNextMeetingEstimate,
     totalDue,
     stockDues,
     loanDues,

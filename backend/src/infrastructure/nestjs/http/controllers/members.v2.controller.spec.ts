@@ -3,6 +3,7 @@ import { MembersV2Controller } from './members.v2.controller';
 import { GetMembersQueryHandler } from '@application/queries/members/get-members.query-handler';
 import { GetMemberDetailQueryHandler } from '@application/queries/members/get-member-detail.query-handler';
 import { GetMemberDuesForActiveMeetingQueryHandler } from '@application/queries/members/get-member-dues-for-active-meeting.query-handler';
+import { GetMemberNextSettlementQueryHandler } from '@application/queries/members/get-member-next-settlement.query-handler';
 import { GetMemberPaymentsQueryHandler } from '@application/queries/members/get-member-payments.query-handler';
 import { GetMemberPurchasesQueryHandler } from '@application/queries/members/get-member-purchases.query-handler';
 import { GetMemberStockExchangesQueryHandler } from '@application/queries/members/get-member-stock-exchanges.query-handler';
@@ -117,6 +118,12 @@ describe('MembersV2Controller', () => {
         },
         {
           provide: GetMemberDuesForActiveMeetingQueryHandler,
+          useValue: {
+            execute: jest.fn(),
+          },
+        },
+        {
+          provide: GetMemberNextSettlementQueryHandler,
           useValue: {
             execute: jest.fn(),
           },
@@ -1901,6 +1908,133 @@ describe('MembersV2Controller', () => {
       await expect(
         controller.recordExtraordinaryLoanPayment(memberId, validDto),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('getNextSettlement', () => {
+    it('should return snake_case next settlement payload', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const activeDate = new Date('2026-12-21T18:00:00.000Z');
+      const handler = (
+        controller as unknown as {
+          getMemberNextSettlementQuery: jest.Mocked<GetMemberNextSettlementQueryHandler>;
+        }
+      ).getMemberNextSettlementQuery;
+
+      handler.execute.mockResolvedValue({
+        settlementContext: 'next_meeting_estimate',
+        hasActiveMeeting: true,
+        hasPaidInActiveMeeting: true,
+        isEstimate: true,
+        activeMeetingId: '660e8400-e29b-41d4-a716-446655440001',
+        activeMeetingDate: activeDate,
+        totalAmount: 178500,
+        dues: [
+          {
+            type: PaymentType.INSURANCE,
+            description: 'Seguro de deuda',
+            amount: 500,
+          },
+        ],
+      });
+
+      const executeSpy = jest.spyOn(handler, 'execute');
+      const response = await controller.getNextSettlement(memberId);
+
+      expect(executeSpy).toHaveBeenCalledWith(memberId);
+      expect(response).toEqual({
+        settlement_context: 'next_meeting_estimate',
+        has_active_meeting: true,
+        has_paid_in_active_meeting: true,
+        is_estimate: true,
+        active_meeting_id: '660e8400-e29b-41d4-a716-446655440001',
+        active_meeting_date: activeDate.toISOString(),
+        total_amount: 178500,
+        dues: [
+          {
+            type: PaymentType.INSURANCE,
+            description: 'Seguro de deuda',
+            amount: 500,
+            reference_id: undefined,
+            details: undefined,
+            monthly_contribution: undefined,
+            stock_quantity: undefined,
+            novelty_comment: undefined,
+            creation_date: undefined,
+          },
+        ],
+      });
+    });
+
+    it('should return null active_meeting_date when no active meeting exists', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const handler = (
+        controller as unknown as {
+          getMemberNextSettlementQuery: jest.Mocked<GetMemberNextSettlementQueryHandler>;
+        }
+      ).getMemberNextSettlementQuery;
+
+      handler.execute.mockResolvedValue({
+        settlementContext: 'no_active_meeting',
+        hasActiveMeeting: false,
+        hasPaidInActiveMeeting: false,
+        isEstimate: true,
+        activeMeetingId: null,
+        activeMeetingDate: null,
+        totalAmount: 0,
+        dues: [],
+      });
+
+      const response = await controller.getNextSettlement(memberId);
+
+      expect(response).toEqual({
+        settlement_context: 'no_active_meeting',
+        has_active_meeting: false,
+        has_paid_in_active_meeting: false,
+        is_estimate: true,
+        active_meeting_id: null,
+        active_meeting_date: null,
+        total_amount: 0,
+        dues: [],
+      });
+    });
+  });
+
+  describe('getDues', () => {
+    it('should map member dues to snake_case HTTP DTOs', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const handler = (
+        controller as unknown as {
+          getMemberDuesQuery: jest.Mocked<GetMemberDuesForActiveMeetingQueryHandler>;
+        }
+      ).getMemberDuesQuery;
+
+      handler.execute.mockResolvedValue([
+        {
+          type: PaymentType.MANDATORY_CONTRIBUTION,
+          description: 'Solidaridad',
+          amount: 10000,
+          referenceId: 'mc-1',
+        },
+      ]);
+
+      const executeSpy = jest.spyOn(handler, 'execute');
+      const response = await controller.getDues(memberId);
+
+      expect(executeSpy).toHaveBeenCalledWith(memberId);
+      expect(response).toEqual([
+        {
+          type: PaymentType.MANDATORY_CONTRIBUTION,
+          description: 'Solidaridad',
+          amount: 10000,
+          reference_id: 'mc-1',
+          details: undefined,
+          monthly_contribution: undefined,
+          stock_quantity: undefined,
+          novelty_comment: undefined,
+          creation_date: undefined,
+        },
+      ]);
     });
   });
 });
