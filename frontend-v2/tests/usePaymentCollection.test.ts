@@ -10,10 +10,6 @@ import { useActiveMeetingStore } from '../src/features/meetings/stores/activeMee
 import { membersApi, type Member, type MemberDue, type MemberPayment } from '../src/api/members.api'
 import { meetingsApi, type Operation } from '../src/api/meetings.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 const createMockMember = (overrides: Partial<Member> = {}): Member => ({
   id: 'member-1',
   name: 'Juan Pérez',

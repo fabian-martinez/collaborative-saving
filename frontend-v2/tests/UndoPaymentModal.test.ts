@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import UndoPaymentModal from './UndoPaymentModal.vue'
+import UndoPaymentModal from '@/features/meetings/components/active-meeting/collection/UndoPaymentModal.vue'
 
 describe('UndoPaymentModal', () => {
   it('requires at least 5 characters in reason before enabling confirm button', async () => {

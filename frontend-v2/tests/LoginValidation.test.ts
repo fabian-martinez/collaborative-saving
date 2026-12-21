@@ -8,10 +8,6 @@ import { mount, flushPromises } from '@vue/test-utils';
 import LoginView from '../src/features/auth/views/LoginView.vue';
 import apiClient from '../src/api/client';
 
-/**
- * @vitest-environment jsdom
- */
-
 const mockPush = vi.fn();
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();

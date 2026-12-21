@@ -7,10 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { exportToCSV, exportTableToCSV } from '../src/shared/utils/export'
 import { useToast } from '../src/shared/composables/useToast'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('export.ts', () => {
   beforeEach(() => {
     const { toasts } = useToast()

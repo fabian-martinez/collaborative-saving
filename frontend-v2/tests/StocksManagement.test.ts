@@ -15,10 +15,6 @@ import StockDetailView from '../src/features/stocks/views/StockDetailView.vue'
 import { stocksApi, type Stock } from '../src/api/stocks.api'
 import { settingsApi, type StockType } from '../src/api/settings.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 const mockStockTypes: StockType[] = [
   {
     id: 'st-ord',

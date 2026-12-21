@@ -8,10 +8,6 @@ import { mount } from '@vue/test-utils'
 import LoanModal from '../src/features/meetings/components/active-meeting/LoanModal.vue'
 import type { Member } from '../src/api/members.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('LoanModal.vue', () => {
   const mockMember = {
     id: 'm-1',

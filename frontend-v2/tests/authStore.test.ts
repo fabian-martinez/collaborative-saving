@@ -8,10 +8,6 @@ import { setActivePinia, createPinia } from 'pinia';
 import { useAuthStore } from '../src/features/auth/stores/authStore';
 import * as firebaseAuth from 'firebase/auth';
 
-/**
- * @vitest-environment jsdom
- */
-
 vi.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: vi.fn(),
   sendSignInLinkToEmail: vi.fn(),

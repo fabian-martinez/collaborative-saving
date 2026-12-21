@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import PendingPaymentsView from './PendingPaymentsView.vue'
+import PendingPaymentsView from '@/features/pending-payments/views/PendingPaymentsView.vue'
 import { pendingPaymentsApi, type PendingPayment } from '@/api/pending-payments.api'
 
 vi.mock('@/api/pending-payments.api', () => ({

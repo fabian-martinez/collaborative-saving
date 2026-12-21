@@ -28,3 +28,7 @@ pre-push:
     backend-tests-coverage:
       root: "backend/"
       run: npm run test:ci -- --coverageReporters="text-summary"
+    frontend-v2-tests:
+      root: "frontend-v2/"
+      # Coverage thresholds (60%) will be enabled after Phases 2-4 of Epic #360
+      run: npm run test

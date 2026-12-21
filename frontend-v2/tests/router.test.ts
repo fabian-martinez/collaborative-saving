@@ -7,10 +7,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import router from '../src/router';
 import { useAuthStore } from '../src/features/auth/stores/authStore';
 
-/**
- * @vitest-environment jsdom
- */
-
 vi.mock('../src/features/auth/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));

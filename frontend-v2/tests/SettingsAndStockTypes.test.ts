@@ -9,10 +9,6 @@ import SettingsView from '../src/features/settings/views/SettingsView.vue'
 import StockTypeManagement from '../src/features/settings/components/StockTypeManagement.vue'
 import { settingsApi, type StockType } from '../src/api/settings.api'
 
-/**
- * @vitest-environment jsdom
- */
-
 describe('SettingsView.vue - StockType Tab', () => {
   it('renders settings view and switches to StockTypeManagement tab', async () => {
     const wrapper = mount(SettingsView, {
