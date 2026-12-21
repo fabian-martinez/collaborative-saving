@@ -4,6 +4,7 @@ import { MembersV2Controller } from '../controllers/members.v2.controller';
 import { GetMembersQueryHandler } from '@application/queries/members/get-members.query-handler';
 import { GetMemberDetailQueryHandler } from '@application/queries/members/get-member-detail.query-handler';
 import { GetMemberDuesForActiveMeetingQueryHandler } from '@application/queries/members/get-member-dues-for-active-meeting.query-handler';
+import { GetMemberNextSettlementQueryHandler } from '@application/queries/members/get-member-next-settlement.query-handler';
 import { GetMemberPaymentsQueryHandler } from '@application/queries/members/get-member-payments.query-handler';
 import { GetMemberPurchasesQueryHandler } from '@application/queries/members/get-member-purchases.query-handler';
 import { GetMemberStockExchangesQueryHandler } from '@application/queries/members/get-member-stock-exchanges.query-handler';
@@ -51,6 +52,7 @@ import { TransactionManager } from '@domain/ports/services/transaction-manager.p
 import { OperationBalanceValidator } from '@domain/services/operation-balance-validator.service';
 import { PaymentMapperService } from '@domain/services/payment-mapper.service';
 import { PaymentProjectionService } from '@domain/services/payment-projection.service';
+import { MemberDuesCalculatorService } from '@domain/services/member-dues-calculator.service';
 import { TypeOrmOperationRepository } from '@infrastructure/typeorm/repositories/typeorm-operation.repository';
 import { TypeOrmLedgerEntryRepository } from '@infrastructure/typeorm/repositories/typeorm-ledger-entry.repository';
 import { TypeOrmTransactionManager } from '@infrastructure/services/transaction-manager/typeorm-transaction-manager.service';
@@ -157,6 +159,10 @@ import { IdentityService } from '@domain/ports/services/identity.service.port';
       inject: [MEMBER_REPOSITORY],
     },
     {
+      provide: MemberDuesCalculatorService,
+      useClass: MemberDuesCalculatorService,
+    },
+    {
       provide: GetMemberDuesForActiveMeetingQueryHandler,
       useFactory: (
         meetingRepo: MeetingRepository,
@@ -166,6 +172,7 @@ import { IdentityService } from '@domain/ports/services/identity.service.port';
         loanRepo: LoanRepository,
         loanTransactionDetailRepo: LoanTransactionDetailRepository,
         stockRepo: StockRepository,
+        duesCalculator: MemberDuesCalculatorService,
       ) =>
         new GetMemberDuesForActiveMeetingQueryHandler(
           meetingRepo,
@@ -175,6 +182,7 @@ import { IdentityService } from '@domain/ports/services/identity.service.port';
           loanRepo,
           loanTransactionDetailRepo,
           stockRepo,
+          duesCalculator,
         ),
       inject: [
         MEETING_REPOSITORY,
@@ -184,6 +192,46 @@ import { IdentityService } from '@domain/ports/services/identity.service.port';
         LOAN_REPOSITORY,
         LOAN_TRANSACTION_DETAIL_REPOSITORY,
         STOCK_REPOSITORY,
+        MemberDuesCalculatorService,
+      ],
+    },
+    {
+      provide: GetMemberNextSettlementQueryHandler,
+      useFactory: (
+        meetingRepo: MeetingRepository,
+        memberRepo: MemberRepository,
+        operationRepo: OperationRepository,
+        mandatoryContributionRepo: MandatoryContributionRepository,
+        stockSubscriptionRepo: StockSubscriptionRepository,
+        loanRepo: LoanRepository,
+        loanTransactionDetailRepo: LoanTransactionDetailRepository,
+        stockRepo: StockRepository,
+        calculateMemberInsuranceUseCase: CalculateMemberInsuranceUseCase,
+        duesCalculator: MemberDuesCalculatorService,
+      ) =>
+        new GetMemberNextSettlementQueryHandler(
+          meetingRepo,
+          memberRepo,
+          operationRepo,
+          mandatoryContributionRepo,
+          stockSubscriptionRepo,
+          loanRepo,
+          loanTransactionDetailRepo,
+          stockRepo,
+          calculateMemberInsuranceUseCase,
+          duesCalculator,
+        ),
+      inject: [
+        MEETING_REPOSITORY,
+        MEMBER_REPOSITORY,
+        OPERATION_REPOSITORY,
+        MANDATORY_CONTRIBUTION_REPOSITORY,
+        STOCK_SUBSCRIPTION_REPOSITORY,
+        LOAN_REPOSITORY,
+        LOAN_TRANSACTION_DETAIL_REPOSITORY,
+        STOCK_REPOSITORY,
+        CalculateMemberInsuranceUseCase,
+        MemberDuesCalculatorService,
       ],
     },
     {

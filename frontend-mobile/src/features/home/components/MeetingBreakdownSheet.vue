@@ -11,11 +11,15 @@ const props = withDefaults(
     dues?: MemberDue[];
     meetingDate?: string | null;
     currentDebt?: number;
+    isEstimate?: boolean;
+    hasPaidInActiveMeeting?: boolean;
   }>(),
   {
     dues: () => [],
     meetingDate: null,
     currentDebt: 0,
+    isEstimate: false,
+    hasPaidInActiveMeeting: false,
   }
 );
 
@@ -35,12 +39,17 @@ const mandatoryDues = computed(() => {
   return props.dues.filter((d) => d.type === 'mandatory_contribution');
 });
 
+const insuranceDues = computed(() => {
+  return props.dues.filter((d) => d.type === 'insurance');
+});
+
 const otherDues = computed(() => {
   return props.dues.filter(
     (d) =>
       d.type !== 'stock_fee' &&
       d.type !== 'loan_payment' &&
-      d.type !== 'mandatory_contribution'
+      d.type !== 'mandatory_contribution' &&
+      d.type !== 'insurance'
   );
 });
 
@@ -58,26 +67,45 @@ const totalPrincipalReduction = computed(() => {
 const projectedDebt = computed(() => {
   return Math.max(0, props.currentDebt - totalPrincipalReduction.value);
 });
+
+const sheetTitle = computed(() => {
+  return props.isEstimate
+    ? 'Estimación Próxima Reunión'
+    : 'Liquidación de Reunión';
+});
 </script>
 
 <template>
   <BottomSheet
     :model-value="modelValue"
-    title="Liquidación de Reunión"
+    :title="sheetTitle"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="space-y-4">
+      <div
+        v-if="hasPaidInActiveMeeting"
+        class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-200"
+      >
+        Ya registraste tu pago en la asamblea en curso. Este desglose corresponde a la estimación para la próxima reunión.
+      </div>
+
       <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#091129] border border-slate-200/80 dark:border-[#17254e]">
-        <span class="text-xs text-slate-500 dark:text-slate-400 block">Fecha de la asamblea</span>
+        <span class="text-xs text-slate-500 dark:text-slate-400 block">
+          {{ isEstimate ? 'Referencia' : 'Fecha de la asamblea' }}
+        </span>
         <span class="text-sm font-bold text-slate-900 dark:text-white">
-          {{ meetingDate || 'Asamblea en curso' }}
+          {{
+            isEstimate
+              ? 'Próxima asamblea (fecha por definir)'
+              : meetingDate || 'Asamblea en curso'
+          }}
         </span>
       </div>
 
       <!-- Itemized Breakdown -->
       <div class="space-y-2">
         <h4 class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-          Conceptos a pagar
+          {{ isEstimate ? 'Conceptos estimados' : 'Conceptos a pagar' }}
         </h4>
 
         <!-- Empty State -->
@@ -142,6 +170,23 @@ const projectedDebt = computed(() => {
           <AmountDisplay :amount="due.amount" size="md" variant="default" />
         </div>
 
+        <!-- Seguro de Deuda -->
+        <div
+          v-for="(due, index) in insuranceDues"
+          :key="`insurance-${index}`"
+          class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#091129] border border-slate-200/70 dark:border-[#17254e] gap-3"
+        >
+          <div class="min-w-0">
+            <span class="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white block truncate">
+              {{ due.description || 'Seguro de deuda' }}
+            </span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">
+              Seguro sobre saldo de deuda descubierto
+            </span>
+          </div>
+          <AmountDisplay :amount="due.amount" size="md" variant="default" />
+        </div>
+
         <!-- Otros conceptos -->
         <div
           v-for="(due, index) in otherDues"
@@ -161,10 +206,14 @@ const projectedDebt = computed(() => {
       <div class="p-4 rounded-2xl bg-slate-100 dark:bg-[#0f1d44] border border-slate-200 dark:border-[#22356d] flex items-center justify-between gap-3">
         <div>
           <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
-            Total a entregar
+            {{ isEstimate ? 'Total estimado' : 'Total a entregar' }}
           </span>
           <span class="text-xs text-slate-500 dark:text-slate-400">
-            En efectivo a tesorería
+            {{
+              isEstimate
+                ? 'Proyección basada en tu saldo actual'
+                : 'En efectivo a tesorería'
+            }}
           </span>
         </div>
         <AmountDisplay :amount="totalDue" size="xl" variant="default" />
@@ -175,7 +224,13 @@ const projectedDebt = computed(() => {
         v-if="currentDebt > 0 && totalPrincipalReduction > 0"
         class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#081026] border border-slate-200/80 dark:border-[#17254e] text-xs text-slate-500 dark:text-slate-400"
       >
-        <div class="font-semibold text-slate-800 dark:text-slate-200 mb-0.5">ℹ️ Efecto contable tras el pago:</div>
+        <div class="font-semibold text-slate-800 dark:text-slate-200 mb-0.5">
+          {{
+            isEstimate
+              ? 'ℹ️ Efecto estimado tras el próximo pago:'
+              : 'ℹ️ Efecto contable tras el pago:'
+          }}
+        </div>
         <div class="flex items-center flex-wrap gap-1">
           <span>Tu deuda total pasará de</span>
           <AmountDisplay :amount="currentDebt" size="xs" variant="default" />

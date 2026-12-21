@@ -3,17 +3,22 @@
 import { computed } from 'vue';
 import { ArrowRight, ClockRotateRight } from 'iconoir-vue/regular';
 import SummaryCard from '@/shared/components/ui/SummaryCard.vue';
+import Badge from '@/shared/components/ui/Badge.vue';
 
 const props = withDefaults(
   defineProps<{
     meetingDate?: string | null;
     totalDue?: number;
     hasActiveMeeting?: boolean;
+    hasPaidInActiveMeeting?: boolean;
+    isEstimate?: boolean;
   }>(),
   {
     meetingDate: null,
     totalDue: 0,
     hasActiveMeeting: true,
+    hasPaidInActiveMeeting: false,
+    isEstimate: false,
   }
 );
 
@@ -22,24 +27,45 @@ const emit = defineEmits<{
   (e: 'view-history'): void;
 }>();
 
+const isPendingActiveMeeting = computed(
+  () => props.hasActiveMeeting && !props.hasPaidInActiveMeeting && !props.isEstimate
+);
+
 const displayTitle = computed(() => {
-  return props.hasActiveMeeting ? 'Próxima Reunión' : 'Asamblea del Fondo';
+  if (isPendingActiveMeeting.value) {
+    return 'Reunión Activa';
+  }
+  return 'Próxima Reunión (Estimado)';
 });
 
 const displayDate = computed(() => {
-  if (props.meetingDate) return props.meetingDate;
-  return props.hasActiveMeeting
-    ? 'Fecha por definir'
-    : 'No hay asamblea activa programada';
+  if (props.hasActiveMeeting && props.hasPaidInActiveMeeting) {
+    return 'Estimación próxima asamblea · Fecha por definir';
+  }
+  if (isPendingActiveMeeting.value) {
+    return props.meetingDate || 'Fecha por definir';
+  }
+  return 'No hay asamblea activa programada';
 });
 
 const amountLabel = computed(() => {
-  if (!props.hasActiveMeeting) {
+  if (props.hasActiveMeeting && props.hasPaidInActiveMeeting) {
     return props.totalDue > 0
-      ? 'Saldo pendiente de liquidación'
+      ? 'Estimado a pagar próxima reunión'
       : 'Estás al día con el fondo';
   }
-  return 'Total a pagar este mes';
+  if (!isPendingActiveMeeting.value) {
+    return props.totalDue > 0
+      ? 'Estimado próxima liquidación'
+      : 'Estás al día con el fondo';
+  }
+  return 'Total a pagar en esta reunión';
+});
+
+const breakdownButtonLabel = computed(() => {
+  return isPendingActiveMeeting.value
+    ? 'Ver desglose liquidación'
+    : 'Ver desglose estimado';
 });
 </script>
 
@@ -54,9 +80,19 @@ const amountLabel = computed(() => {
       <div class="flex items-center gap-2">
         <span
           class="w-2.5 h-2.5 rounded-full"
-          :class="hasActiveMeeting ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400 dark:bg-slate-500'"
+          :class="
+            isPendingActiveMeeting
+              ? 'bg-emerald-500 animate-pulse'
+              : hasPaidInActiveMeeting
+                ? 'bg-emerald-500'
+                : 'bg-slate-400 dark:bg-slate-500'
+          "
         />
       </div>
+    </template>
+
+    <template v-if="hasActiveMeeting && hasPaidInActiveMeeting" #header-action>
+      <Badge variant="success">Asamblea actual pagada</Badge>
     </template>
 
     <template #amount-before>
@@ -71,7 +107,7 @@ const amountLabel = computed(() => {
         class="flex-1 py-3 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-900/20 cursor-pointer"
         @click="emit('open-breakdown')"
       >
-        <span>Ver desglose liquidación</span>
+        <span>{{ breakdownButtonLabel }}</span>
         <ArrowRight class="w-3.5 h-3.5" />
       </button>
 

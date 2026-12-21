@@ -3,6 +3,7 @@ import { MembersV2Controller } from './members.v2.controller';
 import { GetMembersQueryHandler } from '@application/queries/members/get-members.query-handler';
 import { GetMemberDetailQueryHandler } from '@application/queries/members/get-member-detail.query-handler';
 import { GetMemberDuesForActiveMeetingQueryHandler } from '@application/queries/members/get-member-dues-for-active-meeting.query-handler';
+import { GetMemberNextSettlementQueryHandler } from '@application/queries/members/get-member-next-settlement.query-handler';
 import { GetMemberPaymentsQueryHandler } from '@application/queries/members/get-member-payments.query-handler';
 import { GetMemberPurchasesQueryHandler } from '@application/queries/members/get-member-purchases.query-handler';
 import { GetMemberStockExchangesQueryHandler } from '@application/queries/members/get-member-stock-exchanges.query-handler';
@@ -117,6 +118,12 @@ describe('MembersV2Controller', () => {
         },
         {
           provide: GetMemberDuesForActiveMeetingQueryHandler,
+          useValue: {
+            execute: jest.fn(),
+          },
+        },
+        {
+          provide: GetMemberNextSettlementQueryHandler,
           useValue: {
             execute: jest.fn(),
           },
@@ -1901,6 +1908,62 @@ describe('MembersV2Controller', () => {
       await expect(
         controller.recordExtraordinaryLoanPayment(memberId, validDto),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('getNextSettlement', () => {
+    it('should return snake_case next settlement payload', async () => {
+      const memberId = '550e8400-e29b-41d4-a716-446655440000';
+      const activeDate = new Date('2026-12-21T18:00:00.000Z');
+      const handler = (
+        controller as unknown as {
+          getMemberNextSettlementQuery: jest.Mocked<GetMemberNextSettlementQueryHandler>;
+        }
+      ).getMemberNextSettlementQuery;
+
+      handler.execute.mockResolvedValue({
+        settlementContext: 'next_meeting_estimate',
+        hasActiveMeeting: true,
+        hasPaidInActiveMeeting: true,
+        isEstimate: true,
+        activeMeetingId: '660e8400-e29b-41d4-a716-446655440001',
+        activeMeetingDate: activeDate,
+        totalAmount: 178500,
+        dues: [
+          {
+            type: PaymentType.INSURANCE,
+            description: 'Seguro de deuda',
+            amount: 500,
+          },
+        ],
+      });
+
+      const executeSpy = jest.spyOn(handler, 'execute');
+      const response = await controller.getNextSettlement(memberId);
+
+      expect(executeSpy).toHaveBeenCalledWith(memberId);
+      expect(response).toEqual({
+        settlement_context: 'next_meeting_estimate',
+        has_active_meeting: true,
+        has_paid_in_active_meeting: true,
+        is_estimate: true,
+        active_meeting_id: '660e8400-e29b-41d4-a716-446655440001',
+        active_meeting_date: activeDate.toISOString(),
+        total_amount: 178500,
+        dues: [
+          {
+            type: PaymentType.INSURANCE,
+            description: 'Seguro de deuda',
+            amount: 500,
+            reference_id: undefined,
+            details: undefined,
+            monthly_contribution: undefined,
+            stock_quantity: undefined,
+            novelty_comment: undefined,
+            creation_date: undefined,
+          },
+        ],
+      });
     });
   });
 });

@@ -14,6 +14,7 @@ vi.mock('@/api', () => ({
   },
   membersApi: {
     getMemberDues: vi.fn(),
+    getMemberNextSettlement: vi.fn(),
     getMemberStockSubscriptions: vi.fn(),
     getMemberLoans: vi.fn(),
     getMemberPayments: vi.fn(),
@@ -22,6 +23,30 @@ vi.mock('@/api', () => ({
     getStocks: vi.fn(),
   },
 }));
+
+const makeSettlement = (
+  dues: Array<Record<string, unknown>> = [],
+  overrides: Partial<{
+    settlement_context:
+      | 'active_meeting_pending'
+      | 'next_meeting_estimate'
+      | 'no_active_meeting';
+    has_active_meeting: boolean;
+    has_paid_in_active_meeting: boolean;
+    is_estimate: boolean;
+    active_meeting_id: string | null;
+    active_meeting_date: string | null;
+  }> = {}
+) => ({
+  settlement_context: overrides.settlement_context ?? 'no_active_meeting',
+  has_active_meeting: overrides.has_active_meeting ?? false,
+  has_paid_in_active_meeting: overrides.has_paid_in_active_meeting ?? false,
+  is_estimate: overrides.is_estimate ?? true,
+  active_meeting_id: overrides.active_meeting_id ?? null,
+  active_meeting_date: overrides.active_meeting_date ?? null,
+  total_amount: dues.reduce((sum, d) => sum + Number(d.amount || 0), 0),
+  dues,
+});
 
 describe('useMemberPortalStore', () => {
   beforeEach(() => {
@@ -33,6 +58,7 @@ describe('useMemberPortalStore', () => {
     const store = useMemberPortalStore();
 
     expect(store.activeMeeting).toBeNull();
+    expect(store.nextSettlement).toBeNull();
     expect(store.dues).toEqual([]);
     expect(store.stockSubscriptions).toEqual([]);
     expect(store.stocks).toEqual([]);
@@ -41,6 +67,9 @@ describe('useMemberPortalStore', () => {
     expect(store.loading).toBe(false);
     expect(store.error).toBeNull();
     expect(store.hasActiveMeeting).toBe(false);
+    expect(store.hasPaidInActiveMeeting).toBe(false);
+    expect(store.isNextMeetingEstimate).toBe(true);
+    expect(store.settlementContext).toBe('no_active_meeting');
     expect(store.totalDue).toBe(0);
     expect(store.totalCapital).toBe(0);
     expect(store.totalDebt).toBe(0);
@@ -199,7 +228,16 @@ describe('useMemberPortalStore', () => {
     ];
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(mockMeeting);
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue(mockDues);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(
+      makeSettlement(mockDues, {
+        settlement_context: 'active_meeting_pending',
+        has_active_meeting: true,
+        has_paid_in_active_meeting: false,
+        is_estimate: false,
+        active_meeting_id: 'm-1',
+        active_meeting_date: '2026-10-15T18:00:00Z',
+      }) as any
+    );
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue(mockSubscriptions);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue(mockLoans);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue(mockPayments);
@@ -210,6 +248,9 @@ describe('useMemberPortalStore', () => {
     expect(store.loading).toBe(false);
     expect(store.error).toBeNull();
     expect(store.hasActiveMeeting).toBe(true);
+    expect(store.hasPaidInActiveMeeting).toBe(false);
+    expect(store.isNextMeetingEstimate).toBe(false);
+    expect(store.settlementContext).toBe('active_meeting_pending');
     expect(store.activeMeeting).toEqual(mockMeeting);
 
     // Total dues: 50000 + 75000 + 15000 + 10000 = 150000
@@ -238,11 +279,60 @@ describe('useMemberPortalStore', () => {
     expect(store.totalHistoricalPaid).toBe(710000);
   });
 
+  it('should expose next_meeting_estimate state when member already paid in active meeting', async () => {
+    const store = useMemberPortalStore();
+
+    const mockMeeting = {
+      id: 'm-active',
+      date: '2026-12-20T18:00:00Z',
+      status: 'active' as const,
+      notes: null,
+      created_at: '2026-12-20',
+    };
+
+    const estimatedDues = [
+      { type: 'mandatory_contribution', description: 'Solidaridad', amount: 10000 },
+      { type: 'stock_fee', description: 'Ordinaria', amount: 50000 },
+      {
+        type: 'loan_payment',
+        description: 'Cuota préstamo: corriente',
+        amount: 118000,
+        details: { principal: 100000, interest: 18000, outstanding_balance: 900000 },
+      },
+      { type: 'insurance', description: 'Seguro de deuda', amount: 400 },
+    ];
+
+    vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(mockMeeting);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(
+      makeSettlement(estimatedDues, {
+        settlement_context: 'next_meeting_estimate',
+        has_active_meeting: true,
+        has_paid_in_active_meeting: true,
+        is_estimate: true,
+        active_meeting_id: 'm-active',
+        active_meeting_date: '2026-12-20T18:00:00Z',
+      }) as any
+    );
+    vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
+    vi.mocked(stocksApi.getStocks).mockResolvedValue([]);
+
+    await store.fetchMemberFinancialData('mem-1');
+
+    expect(store.hasActiveMeeting).toBe(true);
+    expect(store.hasPaidInActiveMeeting).toBe(true);
+    expect(store.isNextMeetingEstimate).toBe(true);
+    expect(store.settlementContext).toBe('next_meeting_estimate');
+    expect(store.totalDue).toBe(178400);
+    expect(store.loanDues).toHaveLength(1);
+  });
+
   it('should handle missing active meeting gracefully without throwing', async () => {
     const store = useMemberPortalStore();
 
     vi.mocked(meetingsApi.getActiveMeeting).mockRejectedValue(new Error('Not found'));
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(makeSettlement([]) as any);
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
@@ -252,6 +342,7 @@ describe('useMemberPortalStore', () => {
 
     expect(store.activeMeeting).toBeNull();
     expect(store.hasActiveMeeting).toBe(false);
+    expect(store.isNextMeetingEstimate).toBe(true);
     expect(store.loading).toBe(false);
   });
 
@@ -259,7 +350,7 @@ describe('useMemberPortalStore', () => {
     const store = useMemberPortalStore();
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(null);
-    vi.mocked(membersApi.getMemberDues).mockRejectedValue(new Error('Network error'));
+    vi.mocked(membersApi.getMemberNextSettlement).mockRejectedValue(new Error('Network error'));
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
@@ -275,17 +366,17 @@ describe('useMemberPortalStore', () => {
     const store = useMemberPortalStore();
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(null);
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(makeSettlement([]) as any);
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
     vi.mocked(stocksApi.getStocks).mockResolvedValue([]);
 
     await store.fetchMemberFinancialData('mem-1');
-    expect(membersApi.getMemberDues).toHaveBeenCalledTimes(1);
+    expect(membersApi.getMemberNextSettlement).toHaveBeenCalledTimes(1);
 
     await store.refresh('mem-1');
-    expect(membersApi.getMemberDues).toHaveBeenCalledTimes(2);
+    expect(membersApi.getMemberNextSettlement).toHaveBeenCalledTimes(2);
   });
 
   it('should not perform fetch if memberId is empty', async () => {
@@ -293,7 +384,7 @@ describe('useMemberPortalStore', () => {
 
     await store.fetchMemberFinancialData('');
 
-    expect(membersApi.getMemberDues).not.toHaveBeenCalled();
+    expect(membersApi.getMemberNextSettlement).not.toHaveBeenCalled();
     expect(store.loading).toBe(false);
   });
 
@@ -312,7 +403,7 @@ describe('useMemberPortalStore', () => {
     ];
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(null);
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(makeSettlement([]) as any);
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue(mockSubscriptions);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
@@ -360,7 +451,7 @@ describe('useMemberPortalStore', () => {
     ];
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(null);
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(makeSettlement([]) as any);
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue(mockLoans);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue([]);
@@ -388,7 +479,7 @@ describe('useMemberPortalStore', () => {
     ];
 
     vi.mocked(meetingsApi.getActiveMeeting).mockResolvedValue(null);
-    vi.mocked(membersApi.getMemberDues).mockResolvedValue([]);
+    vi.mocked(membersApi.getMemberNextSettlement).mockResolvedValue(makeSettlement([]) as any);
     vi.mocked(membersApi.getMemberStockSubscriptions).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberLoans).mockResolvedValue([]);
     vi.mocked(membersApi.getMemberPayments).mockResolvedValue(mockPayments);
@@ -410,6 +501,7 @@ describe('useMemberPortalStore', () => {
     expect(store.error).toBeNull();
     expect(store.loading).toBe(false);
     expect(store.activeMeeting).toBeNull();
+    expect(store.nextSettlement).toBeNull();
     expect(store.dues).toEqual([]);
     expect(store.stockSubscriptions).toEqual([]);
     expect(store.stocks).toEqual([]);

@@ -1,7 +1,39 @@
 <template>
   <div class="py-4 w-full max-w-full min-w-0 overflow-x-hidden">
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 sm:gap-0 mb-8">
-      <h2 class="text-xl sm:text-2xl font-bold text-base-content mb-0 break-words">Cuotas y Obligaciones</h2>
+    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 class="text-xl sm:text-2xl font-bold text-base-content mb-0 break-words">
+          {{ store.isNextMeetingEstimate ? 'Estimación Próxima Reunión' : 'Cuotas y Obligaciones' }}
+        </h2>
+        <span
+          v-if="store.hasPaidInActiveMeeting"
+          class="badge badge-success badge-sm font-semibold"
+        >
+          Asamblea actual pagada
+        </span>
+        <span
+          v-else-if="!store.isNextMeetingEstimate"
+          class="badge badge-primary badge-sm font-semibold"
+        >
+          Reunión activa pendiente
+        </span>
+        <span
+          v-else
+          class="badge badge-ghost badge-sm font-medium"
+        >
+          Estimación
+        </span>
+      </div>
+    </div>
+
+    <div
+      v-if="store.hasPaidInActiveMeeting"
+      role="status"
+      class="alert alert-success alert-soft mb-6 text-sm"
+    >
+      <span>
+        Este socio ya registró su pago en la reunión activa. Los valores mostrados corresponden a la <strong>estimación de la próxima reunión</strong> calculada con los saldos vigentes.
+      </span>
     </div>
 
     <div v-if="store.dues.length === 0" class="text-center py-16 px-8">
@@ -104,11 +136,37 @@
         </div>
       </div>
 
+      <!-- Seguro de Deuda -->
+      <div v-if="insuranceDues.length > 0" class="mb-8">
+        <h3 class="text-base sm:text-lg font-semibold text-base-content/80 mb-4 break-words">Seguro de Deuda</h3>
+        <div class="card bg-base-100 border border-base-300">
+          <div class="card-body">
+            <div class="space-y-3">
+              <div
+                v-for="(due, index) in insuranceDues"
+                :key="`insurance-${index}`"
+                class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 sm:gap-0 p-4 border-b border-base-300 last:border-b-0"
+              >
+                <div class="flex-1 min-w-0">
+                  <div class="font-medium text-base-content mb-1 text-sm sm:text-base break-words">{{ due.description || 'Seguro de deuda' }}</div>
+                  <div class="text-base-content/70 text-xs sm:text-sm break-words">
+                    Seguro calculado sobre saldo de deuda descubierto
+                  </div>
+                </div>
+                <div class="text-base sm:text-lg text-base-content ml-0 sm:ml-4 text-right sm:text-left font-mono font-bold shrink-0 min-w-0 break-words">{{ formatCurrency(due.amount) }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Total General -->
       <div class="card bg-base-100 shadow-lg mt-8">
         <div class="card-body">
           <div class="text-center p-6">
-            <div class="text-base text-base-content/70 mb-2">Total Pendiente</div>
+            <div class="text-base text-base-content/70 mb-2">
+              {{ store.isNextMeetingEstimate ? 'Total Estimado Próxima Reunión' : 'Total Pendiente' }}
+            </div>
             <div class="text-primary text-3xl sm:text-4xl lg:text-5xl break-words font-mono font-bold">
               {{ formatCurrency(store.totalPendingDues) }}
             </div>
@@ -124,8 +182,8 @@
       :print-date="formatDate(new Date())"
       :viewed-operations="viewedOperations"
       :viewed-total="store.totalPendingDues"
-      title="Recibo de Cobro - Obligaciones"
-      total-label="Total a Cobrar:"
+      :title="store.isNextMeetingEstimate ? 'Estimación Próxima Reunión' : 'Recibo de Cobro - Obligaciones'"
+      :total-label="store.isNextMeetingEstimate ? 'Total Estimado:' : 'Total a Cobrar:'"
       modal-id="collection-receipt-print-modal"
       @close="printReceipt.closePrintModal"
       @print="printReceipt.printReceipt"
@@ -232,6 +290,10 @@ const stockFees = computed(() => {
 
 const loanPayments = computed(() => {
   return props.store.dues.filter(due => due.type === 'loan_payment')
+})
+
+const insuranceDues = computed(() => {
+  return props.store.dues.filter(due => due.type === 'insurance')
 })
 
 // Lógica de Impresión de Recibo

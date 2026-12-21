@@ -65,6 +65,28 @@ describe('API Services', () => {
       expect(result).toEqual(mockDues);
     });
 
+    it('getMemberNextSettlement should request GET /v2/members/:id/next-settlement', async () => {
+      const mockSettlement = {
+        settlement_context: 'next_meeting_estimate' as const,
+        has_active_meeting: true,
+        has_paid_in_active_meeting: true,
+        is_estimate: true,
+        active_meeting_id: 'meet-1',
+        active_meeting_date: '2026-12-20T18:00:00.000Z',
+        total_amount: 50500,
+        dues: [
+          { type: 'stock_fee', description: 'Cuota de acciones', amount: 50000 },
+          { type: 'insurance', description: 'Seguro de deuda', amount: 500 },
+        ],
+      };
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: mockSettlement });
+
+      const result = await membersApi.getMemberNextSettlement('m-123');
+
+      expect(getSpy).toHaveBeenCalledWith('/v2/members/m-123/next-settlement');
+      expect(result).toEqual(mockSettlement);
+    });
+
     it('getMemberLoans should request GET /v2/members/:id/loans', async () => {
       const mockLoans = [
         {

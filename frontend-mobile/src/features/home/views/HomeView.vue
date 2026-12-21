@@ -32,9 +32,13 @@ const selectedLoan = computed(() => {
 });
 
 const formattedMeetingDate = computed(() => {
-  if (!portalStore.activeMeeting?.date) return null;
+  if (portalStore.hasPaidInActiveMeeting) return null;
+  const rawDate =
+    portalStore.activeMeeting?.date ??
+    portalStore.nextSettlement?.active_meeting_date;
+  if (!rawDate) return null;
   try {
-    const d = new Date(portalStore.activeMeeting.date);
+    const d = new Date(rawDate);
     return d.toLocaleDateString('es-CO', {
       weekday: 'long',
       day: 'numeric',
@@ -42,7 +46,7 @@ const formattedMeetingDate = computed(() => {
       year: 'numeric',
     });
   } catch {
-    return String(portalStore.activeMeeting.date);
+    return String(rawDate);
   }
 });
 
@@ -153,6 +157,8 @@ watch(
         :meeting-date="formattedMeetingDate"
         :total-due="portalStore.totalDue"
         :has-active-meeting="portalStore.hasActiveMeeting"
+        :has-paid-in-active-meeting="portalStore.hasPaidInActiveMeeting"
+        :is-estimate="portalStore.isNextMeetingEstimate"
         @open-breakdown="isBreakdownOpen = true"
         @view-history="handleViewAllHistory"
       />
@@ -191,6 +197,8 @@ watch(
       :dues="portalStore.dues"
       :meeting-date="formattedMeetingDate"
       :current-debt="portalStore.totalDebt"
+      :is-estimate="portalStore.isNextMeetingEstimate"
+      :has-paid-in-active-meeting="portalStore.hasPaidInActiveMeeting"
     />
     <LoanDetailSheet
       v-model="isLoanSheetOpen"
