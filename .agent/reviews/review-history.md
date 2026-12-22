@@ -426,3 +426,15 @@ The Git Diff introduces documentation rules, agent guidelines, and a GitHub issu
 - *No architectural violations or issues found. Excellent work!*
 
 ---
+
+## Review Session: 12/21/2026, 7:27:25 PM (Colombia)
+- **Branch:** `docs/adr-0016-sistema-documental-firma-nativa`
+- **Verdict:** ✅ **APPROVED**
+
+### Explanation
+The Git Diff introduces a valid architectural decision record (ADR-0016) detailing a native document and electronic signature system, conforming to all project rules and hexagon architecture principles without violating codebase restrictions.
+
+### Issues / Suggested Improvements
+- *No architectural violations or issues found. Excellent work!*
+
+---
