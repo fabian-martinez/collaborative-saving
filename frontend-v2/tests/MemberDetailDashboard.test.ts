@@ -606,6 +606,329 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
       )
       const movWrapper = mount(TabMovements, { props: { memberId: 'm-1', store } })
       expect(movWrapper.find('[data-test="movements-export-csv-btn"]').exists()).toBe(true)
+
+      // Cancel button emits close; error path shows alert; loan=null uses fallback title
+      const cancelBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Cancelar')
+      await cancelBtn!.trigger('click')
+      expect(wrapper.emitted('close')!.length).toBeGreaterThanOrEqual(2)
+
+      updateSpy.mockRejectedValueOnce(new Error('Error de red'))
+      await wrapper.find('form').trigger('submit.prevent')
+      await new Promise((r) => setTimeout(r, 10))
+      expect(wrapper.find('[role="alert"]').text()).toContain('Error de red')
+
+      const nullLoanWrapper = mount(EditLoanTermsModal, {
+        props: { visible: true, loan: null }
+      })
+      expect(nullLoanWrapper.text()).toContain('Editar Condiciones')
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia
+      })
+    }
+  })
+
+  it('covers desktop table cells, filters, interactions, and edge cases across tabs and modals (#418)', async () => {
+    const {
+      MOBILE_MEDIA_QUERY,
+      TABLET_MEDIA_QUERY,
+      DESKTOP_MEDIA_QUERY,
+      COARSE_POINTER_MEDIA_QUERY
+    } = await import('@/shared/composables/useDeviceCapabilities')
+
+    const setDesktop = () =>
+      mockViewport({
+        [MOBILE_MEDIA_QUERY]: false,
+        [TABLET_MEDIA_QUERY]: false,
+        [DESKTOP_MEDIA_QUERY]: true,
+        [COARSE_POINTER_MEDIA_QUERY]: false
+      })
+    const setMobile = () =>
+      mockViewport({
+        [MOBILE_MEDIA_QUERY]: true,
+        [TABLET_MEDIA_QUERY]: false,
+        [DESKTOP_MEDIA_QUERY]: false,
+        [COARSE_POINTER_MEDIA_QUERY]: true
+      })
+
+    try {
+      setDesktop()
+      const store = useMemberDetailStore()
+      const loan1 = {
+        id: 'l-1',
+        member_id: 'm-1',
+        loan_type: 'corriente',
+        approved_amount: 1000000,
+        disbursed_amount: 1000000,
+        outstanding_balance: 500000,
+        monthly_payment_amount: 100000,
+        interest_rate: 1.5,
+        term: 10,
+        status: 'active',
+        creation_date: '2026-01-01'
+      }
+      const loanClosed = {
+        ...loan1,
+        id: 'l-2',
+        loan_type: 'extra',
+        outstanding_balance: 0,
+        status: 'closed'
+      }
+      store.loans = [loan1, loanClosed]
+      store.paymentSchedule = {
+        projected_payments: [
+          {
+            loan_id: 'l-1',
+            loan_type: 'corriente',
+            date: '2026-12-30',
+            payment_number: 2,
+            principal_amount: 100000,
+            interest_amount: 7500,
+            total_amount: 107500,
+            remaining_balance: 400000,
+            status: 'overdue'
+          },
+          {
+            loan_id: 'l-1',
+            date: '2027-01-30',
+            principal_amount: 100000,
+            interest_amount: 6000,
+            total_amount: 106000,
+            status: 'upcoming'
+          }
+        ]
+      } as never
+      store.stockSubscriptions = [
+        {
+          id: 'sub-1',
+          stock_id: 's-1',
+          stock_type: 'Acción Ordinaria',
+          quantity: 1,
+          purchase_date: '2026-01-10',
+          status: 'active'
+        },
+        {
+          id: 'sub-2',
+          stock_id: 's-2',
+          stock_type: 'Bono Navideño',
+          quantity: 4,
+          purchase_date: '2026-02-10',
+          status: 'active'
+        }
+      ]
+      store.payments = [
+        {
+          operation_id: 'op-abcdef12',
+          type: 'loan_payment',
+          description: 'Pago cuota #1',
+          total_amount: 107500,
+          date: '2026-11-30T12:00:00Z',
+          meeting_id: 'm-1',
+          entries: [
+            { account_type: 'CASH', amount: 107500, description: 'Caja' },
+            { type: 'LOAN_INT', amount: 7500 } as never,
+            { amount: 100000 } as never
+          ]
+        },
+        {
+          operation_id: 'op-99998888',
+          type: 'stock_fee',
+          total_amount: 50000,
+          date: '2026-10-30T12:00:00Z',
+          meeting_id: 'm-1',
+          entries: []
+        }
+      ]
+      store.ledgerEntries = [
+        {
+          id: 'le-1',
+          operation_id: 'op-1',
+          account_type: 'INSURANCE_INCOME',
+          amount: -25000,
+          operation_date: '2026-11-24T12:00:00Z',
+          created_at: '2026-11-24T12:00:00Z',
+          description: 'Seguro mensual'
+        },
+        {
+          id: 'le-2',
+          operation_id: 'op-2',
+          account_type: 'STOCK_CAPITAL',
+          amount: -100000,
+          created_at: '2026-11-24T12:00:00Z'
+        }
+      ]
+
+      // 1. TabResumen on desktop: Edit loan, Ver detalle, recent payment click, subscriptions singular/plural
+      const { default: TabResumen } = await import('@/features/members/views/tabs/TabResumen.vue')
+      const resumenWrapper = mount(TabResumen, {
+        props: {
+          member: {
+            id: 'm-1',
+            name: 'MARIA LOPEZ',
+            email: 'maria@example.com',
+            role: 'member',
+            status: 'active',
+            registration_date: '2025-01-01'
+          },
+          store
+        }
+      })
+      await resumenWrapper.find('[data-test="resumen-edit-loan-btn"]').trigger('click')
+      expect(resumenWrapper.emitted('edit-loan')).toBeTruthy()
+      const recentPaymentBtn = resumenWrapper
+        .findAll('button')
+        .find((b) => b.text().includes('Pago de préstamo'))
+      await recentPaymentBtn!.trigger('click')
+      expect(resumenWrapper.emitted('view-detail')).toBeTruthy()
+
+      // 2. TabLoansAndSchedule on desktop: table cells, overdue/upcoming, filter chips, status select, edit button
+      const { default: TabLoansAndSchedule } = await import(
+        '@/features/members/views/tabs/TabLoansAndSchedule.vue'
+      )
+      const loansWrapper = mount(TabLoansAndSchedule, { props: { memberId: 'm-1', store } })
+      expect(loansWrapper.find('table').exists()).toBe(true)
+      expect(loansWrapper.text()).toContain('Vencida')
+      expect(loansWrapper.text()).toContain('Próxima')
+      await loansWrapper.find('[data-test="loans-edit-btn"]').trigger('click')
+      expect(loansWrapper.emitted('edit-loan')).toBeTruthy()
+      const typeChip = loansWrapper.findAll('button').find((b) => b.text().includes('corriente'))
+      await typeChip!.trigger('click')
+      const allChip = loansWrapper.findAll('button').find((b) => b.text().includes('Todos'))
+      await allChip!.trigger('click')
+      await loansWrapper.find('select').setValue('closed')
+      expect(loansWrapper.text()).toContain('Cerrado')
+
+      // 3. TabStocksAndDues: singular + plural quantities
+      const { default: TabStocksAndDues } = await import(
+        '@/features/members/views/tabs/TabStocksAndDues.vue'
+      )
+      const stocksWrapper = mount(TabStocksAndDues, { props: { memberId: 'm-1', store } })
+      expect(stocksWrapper.text()).toContain('1 unidad')
+      expect(stocksWrapper.text()).toContain('4 unidades')
+
+      // 4. TabMemberAccounts on desktop: table cells + select change + card click
+      const { default: TabMemberAccounts } = await import(
+        '@/features/members/views/tabs/TabMemberAccounts.vue'
+      )
+      const accountsWrapper = mount(TabMemberAccounts, { props: { memberId: 'm-1', store } })
+      expect(accountsWrapper.find('table').exists()).toBe(true)
+      await accountsWrapper.find('select').setValue('STOCK_CAPITAL')
+      expect(accountsWrapper.text()).toContain('Capital de Acciones')
+
+      // 5. TabMovements on desktop: search, type select, Pagos <-> Detalle contable toggle, Ver detalle click
+      const { default: TabMovements } = await import('@/features/members/views/tabs/TabMovements.vue')
+      const movDesktop = mount(TabMovements, { props: { memberId: 'm-1', store } })
+      expect(movDesktop.find('table').exists()).toBe(true)
+      await movDesktop.find('input[type="search"]').setValue('Pago')
+      await movDesktop.find('input[type="search"]').setValue('')
+      await movDesktop.find('select').setValue('loan_payment')
+      await movDesktop.find('select').setValue('all')
+      const accountingBtn = movDesktop.findAll('button').find((b) => b.text().trim() === 'Detalle contable')
+      await accountingBtn!.trigger('click')
+      expect(movDesktop.text()).toContain('asientos')
+      const paymentsBtn = movDesktop.findAll('button').find((b) => b.text().trim() === 'Pagos')
+      await paymentsBtn!.trigger('click')
+      const detailBtn = movDesktop.findAll('button').find((b) => b.text().trim() === 'Ver detalle')
+      await detailBtn!.trigger('click')
+      expect(movDesktop.emitted('view-payment-detail')).toBeTruthy()
+
+      // 6. LoanBreakdownModal on desktop (table cells) and mobile (cards) + null loan
+      const { default: LoanBreakdownModal } = await import(
+        '@/features/members/components/LoanBreakdownModal.vue'
+      )
+      const lbDesktop = mount(LoanBreakdownModal, {
+        props: {
+          visible: true,
+          loan: loan1,
+          projectedPayments: store.paymentSchedule!.projected_payments
+        }
+      })
+      expect(lbDesktop.find('table').exists()).toBe(true)
+      expect(lbDesktop.text()).toContain('400.000')
+      const closeBtn = lbDesktop.findAll('button').find((b) => b.text().trim() === 'Cerrar')
+      await closeBtn!.trigger('click')
+      expect(lbDesktop.emitted('close')).toBeTruthy()
+
+      const lbNull = mount(LoanBreakdownModal, {
+        props: { visible: true, loan: null, projectedPayments: [] }
+      })
+      expect(lbNull.text()).toContain('Detalle de Préstamo')
+
+      // 7. PaymentDetailModal on desktop (table cells with account_type, type, fallback '-')
+      const { default: PaymentDetailModal } = await import(
+        '@/features/members/components/PaymentDetailModal.vue'
+      )
+      const pdDesktop = mount(PaymentDetailModal, {
+        props: { visible: true, payment: store.payments[0] }
+      })
+      expect(pdDesktop.find('table').exists()).toBe(true)
+      expect(pdDesktop.text()).toContain('LOAN_INT')
+
+      // 8. Mobile mode checks for LoanBreakdownModal + TabMovements accounting + Ver detalle on mobile card
+      setMobile()
+      const lbMobile = mount(LoanBreakdownModal, {
+        props: {
+          visible: true,
+          loan: loan1,
+          projectedPayments: store.paymentSchedule!.projected_payments
+        }
+      })
+      expect(lbMobile.find('table').exists()).toBe(false)
+      expect(lbMobile.text()).toContain('400.000')
+
+      const movMobile = mount(TabMovements, { props: { memberId: 'm-1', store } })
+      const mobAccBtn = movMobile.findAll('button').find((b) => b.text().trim() === 'Detalle contable')
+      await mobAccBtn!.trigger('click')
+      expect(movMobile.text()).toContain('asientos')
+      const mobDetailBtn = movMobile.findAll('button').find((b) => b.text().includes('Ver detalle'))
+      await mobDetailBtn!.trigger('click')
+      expect(movMobile.emitted('view-payment-detail')).toBeTruthy()
+
+      // 9. MemberDetailView desktop edit profile & edit loan flows + full member metadata
+      setDesktop()
+      vi.spyOn(membersApi, 'getMemberById').mockResolvedValue({
+        id: 'member-1',
+        name: 'CARLOS PEREZ',
+        email: 'carlos@example.com',
+        identification_number: '10203040',
+        phone: '3001112233',
+        address: 'Calle 50 #10-20',
+        beneficiary: 'Laura Perez',
+        role: 'member',
+        status: 'inactive',
+        registration_date: '2025-05-10T00:00:00Z'
+      })
+      vi.spyOn(membersApi, 'getMemberLoans').mockResolvedValue([loan1])
+      vi.spyOn(membersApi, 'getMemberPayments').mockResolvedValue(store.payments)
+      vi.spyOn(membersApi, 'updateMember').mockResolvedValue({} as never)
+
+      const fullView = mount(MemberDetailView, {
+        global: {
+          stubs: {
+            RegisterPaymentModal: true,
+            PaymentDetailModal: true,
+            EditLoanTermsModal: true,
+            LoanBreakdownModal: true
+          }
+        }
+      })
+      await new Promise((r) => setTimeout(r, 30))
+
+      // Open Edit Member modal and submit MemberForm
+      await fullView.find('[data-test="edit-member-profile-btn"]').trigger('click')
+      const form = fullView.find('dialog form')
+      expect(form.exists()).toBe(true)
+      await form.trigger('submit.prevent')
+      await new Promise((r) => setTimeout(r, 15))
+      expect(membersApi.updateMember).toHaveBeenCalledTimes(1)
+
+      // Trigger loan edit from TabResumen inside MemberDetailView
+      const editLoanBtn = fullView.find('[data-test="resumen-edit-loan-btn"]')
+      if (editLoanBtn.exists()) {
+        await editLoanBtn.trigger('click')
+      }
     } finally {
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
