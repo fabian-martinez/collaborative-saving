@@ -13,6 +13,10 @@ function toggleMobile() {
   isMobileOpen.value = !isMobileOpen.value
 }
 
+function openMobile() {
+  isMobileOpen.value = true
+}
+
 function closeMobile() {
   isMobileOpen.value = false
 }
@@ -24,6 +28,7 @@ export function useSidebar() {
     isMobileOpen,
     toggleCollapse,
     toggleMobile,
+    openMobile,
     closeMobile
   }
 }
