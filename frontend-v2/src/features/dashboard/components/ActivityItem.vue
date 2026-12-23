@@ -74,19 +74,19 @@ function formatCurrency(amount: number): string {
 </script>
 
 <template>
-  <div class="flex items-start gap-3 p-3 hover:bg-base-200 rounded-lg transition-colors">
-    <div class="flex-shrink-0 mt-1">
-      <component :is="icon" class="w-5 h-5 text-primary" />
+  <div class="flex items-start gap-3 p-2.5 sm:p-3 hover:bg-base-200 rounded-lg transition-colors min-w-0">
+    <div class="shrink-0 mt-1">
+      <component :is="icon" class="w-5 h-5 text-primary" aria-hidden="true" />
     </div>
     <div class="flex-1 min-w-0">
-      <p class="text-sm font-medium">{{ description }}</p>
-      <p v-if="memberName" class="text-xs text-base-content/60 mt-1">{{ memberName }}</p>
+      <p class="text-sm font-medium break-words leading-snug">{{ description }}</p>
+      <p v-if="memberName" class="text-xs text-base-content/60 mt-1 break-words">{{ memberName }}</p>
     </div>
-    <div class="flex flex-col items-end flex-shrink-0">
-      <p v-if="formattedAmount" :class="['text-sm font-semibold', amountColor]">
+    <div class="flex flex-col items-end shrink-0 text-right">
+      <p v-if="formattedAmount" :class="['text-sm font-semibold tabular-nums whitespace-nowrap', amountColor]">
         {{ formattedAmount }}
       </p>
-      <p class="text-xs text-base-content/60 mt-1">{{ relativeTime }}</p>
+      <p class="text-xs text-base-content/60 mt-1 whitespace-nowrap">{{ relativeTime }}</p>
     </div>
   </div>
 </template>
