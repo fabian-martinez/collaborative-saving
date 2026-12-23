@@ -458,12 +458,10 @@ function handleLoanEdited() {
 }
 
 function openEditMemberModal() {
-  if (isMobile.value) return
   showEditMemberModal.value = true
 }
 
 function handleEditLoan(loan: Loan) {
-  if (isMobile.value) return
   editingLoan.value = loan
 }
 

@@ -866,7 +866,7 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
       expect(pdDesktop.find('table').exists()).toBe(true)
       expect(pdDesktop.text()).toContain('LOAN_INT')
 
-      // 8. Mobile mode checks for LoanBreakdownModal + TabMovements accounting + Ver detalle on mobile card
+      // 8. Mobile mode checks for LoanBreakdownModal, TabLoansAndSchedule, TabMemberAccounts, PaymentDetailModal, TabMovements
       setMobile()
       const lbMobile = mount(LoanBreakdownModal, {
         props: {
@@ -878,6 +878,23 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
       expect(lbMobile.find('table').exists()).toBe(false)
       expect(lbMobile.text()).toContain('400.000')
 
+      const loansMobile = mount(TabLoansAndSchedule, { props: { memberId: 'm-1', store } })
+      expect(loansMobile.findAll('[data-test="schedule-mobile-card"]')).toHaveLength(2)
+      expect(loansMobile.text()).toContain('Vencida')
+      expect(loansMobile.text()).toContain('Próxima')
+
+      const accountsMobile = mount(TabMemberAccounts, { props: { memberId: 'm-1', store } })
+      expect(accountsMobile.find('[data-test="account-entry-mobile-card"]').exists()).toBe(true)
+      await accountsMobile.find('select').setValue('STOCK_CAPITAL')
+      expect(accountsMobile.find('[data-test="account-entry-mobile-card"]').text()).toContain('Capital de Acciones')
+
+      const pdMobile = mount(PaymentDetailModal, {
+        props: { visible: true, payment: store.payments[0] }
+      })
+      expect(pdMobile.find('table').exists()).toBe(false)
+      expect(pdMobile.text()).toContain('LOAN_INT')
+      expect(pdMobile.text()).toContain('-')
+
       const movMobile = mount(TabMovements, { props: { memberId: 'm-1', store } })
       const mobAccBtn = movMobile.findAll('button').find((b) => b.text().trim() === 'Detalle contable')
       await mobAccBtn!.trigger('click')
@@ -886,8 +903,29 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
       await mobDetailBtn!.trigger('click')
       expect(movMobile.emitted('view-payment-detail')).toBeTruthy()
 
-      // 9. MemberDetailView desktop edit profile & edit loan flows + full member metadata
-      setDesktop()
+      // 9. MemberDetailView desktop edit profile & edit loan flows + viewport shrink guard + missing registration_date
+      const mqListeners: Array<() => void> = []
+      let isMobileNow = false
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) =>
+          ({
+            media: query,
+            get matches() {
+              if (query === MOBILE_MEDIA_QUERY) return isMobileNow
+              if (query === DESKTOP_MEDIA_QUERY) return !isMobileNow
+              return false
+            },
+            onchange: null,
+            addEventListener: (_: string, cb: () => void) => mqListeners.push(cb),
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => true
+          }) as unknown as MediaQueryList
+      })
+
       vi.spyOn(membersApi, 'getMemberById').mockResolvedValue({
         id: 'member-1',
         name: 'CARLOS PEREZ',
@@ -898,11 +936,11 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
         beneficiary: 'Laura Perez',
         role: 'member',
         status: 'inactive',
-        registration_date: '2025-05-10T00:00:00Z'
+        registration_date: ''
       })
       vi.spyOn(membersApi, 'getMemberLoans').mockResolvedValue([loan1])
       vi.spyOn(membersApi, 'getMemberPayments').mockResolvedValue(store.payments)
-      vi.spyOn(membersApi, 'updateMember').mockResolvedValue({} as never)
+      const updateMemberSpy = vi.spyOn(membersApi, 'updateMember').mockResolvedValue({} as never)
 
       const fullView = mount(MemberDetailView, {
         global: {
@@ -916,15 +954,26 @@ describe('MemberDetailView responsive, @container, OperationGuard, and unified m
       })
       await new Promise((r) => setTimeout(r, 30))
 
-      // Open Edit Member modal and submit MemberForm
+      // Open Edit Member modal and submit MemberForm on desktop
       await fullView.find('[data-test="edit-member-profile-btn"]').trigger('click')
       const form = fullView.find('dialog form')
       expect(form.exists()).toBe(true)
       await form.trigger('submit.prevent')
       await new Promise((r) => setTimeout(r, 15))
-      expect(membersApi.updateMember).toHaveBeenCalledTimes(1)
+      expect(updateMemberSpy).toHaveBeenCalledTimes(1)
 
-      // Trigger loan edit from TabResumen inside MemberDetailView
+      // Open modal again, shrink viewport to mobile -> handleUpdateMember blocks mutation
+      await fullView.find('[data-test="edit-member-profile-btn"]').trigger('click')
+      isMobileNow = true
+      mqListeners.forEach((cb) => cb())
+      await new Promise((r) => setTimeout(r, 10))
+      await fullView.find('dialog form').trigger('submit.prevent')
+      expect(updateMemberSpy).toHaveBeenCalledTimes(1)
+
+      // Restore desktop & trigger loan edit from TabResumen inside MemberDetailView
+      isMobileNow = false
+      mqListeners.forEach((cb) => cb())
+      await new Promise((r) => setTimeout(r, 10))
       const editLoanBtn = fullView.find('[data-test="resumen-edit-loan-btn"]')
       if (editLoanBtn.exists()) {
         await editLoanBtn.trigger('click')
