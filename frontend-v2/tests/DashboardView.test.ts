@@ -303,8 +303,19 @@ describe('DashboardView responsive behavior (#416)', () => {
     expect(alert.exists()).toBe(true)
     expect(alert.text()).toContain('Ya existe una reunión abierta')
 
-    // Active meeting navigation works
+    // Closing modal after error displays the error on the card too
+    await wrapper.find('[data-test="cancel-create-meeting"]').trigger('click')
+    expect(wrapper.text()).toContain('Ya existe una reunión abierta')
+
+    // Empty states for portfolio_status and recent_activity + closing mobile sheet via X button
     const store = useDashboardStore()
+    store.portfolioStatus = { total_loans: 0, total_amount: 0, by_type: [] }
+    store.recentActivity = []
+    await flushPromises()
+    expect(wrapper.text()).toContain('No hay préstamos activos en cartera.')
+    expect(wrapper.text()).toContain('No hay actividad reciente registrada.')
+
+    // Active meeting navigation works
     store.nextMeeting = {
       id: 'm-1',
       date: '2026-12-20T12:00:00Z',
@@ -317,6 +328,90 @@ describe('DashboardView responsive behavior (#416)', () => {
     expect(goButton).toBeDefined()
     await goButton!.trigger('click')
     expect(mockPush).toHaveBeenCalledWith('/meetings/active')
+  })
+
+  it('prevents closing confirmation modal while creatingMeeting is in-flight, closes mobile sheet via X, and ignores non-primary drag pointerdown', async () => {
+    const listeners: Array<() => void> = []
+    let mobileMatches = true
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: (query: string) =>
+        ({
+          media: query,
+          get matches() {
+            if (query === MOBILE_MEDIA_QUERY) return mobileMatches
+            if (query === DESKTOP_MEDIA_QUERY) return !mobileMatches
+            return false
+          },
+          onchange: null,
+          addEventListener: (_: string, cb: () => void) => listeners.push(cb),
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => true
+        }) as unknown as MediaQueryList
+    })
+
+    seedDashboardStore(false)
+    let resolveCreate!: (val: unknown) => void
+    vi.spyOn(meetingsApi, 'createMeeting').mockImplementation(
+      () => new Promise((resolve) => { resolveCreate = resolve }) as never
+    )
+
+    const wrapper = mount(DashboardView)
+    await flushPromises()
+
+    // Open mobile sheet and close via Modal X button
+    await wrapper.find('[data-test="customize-dashboard-btn"]').trigger('click')
+    expect(wrapper.find('[data-test="mobile-customize-sheet"]').exists()).toBe(true)
+    await wrapper.find('button[aria-label="Cerrar modal"]').trigger('click')
+    expect(wrapper.find('[data-test="mobile-customize-sheet"]').exists()).toBe(false)
+
+    // Switch viewport to desktop
+    mobileMatches = false
+    listeners.forEach((cb) => cb())
+    await flushPromises()
+
+    // Trigger pointerdown with right-click (button: 2) on drag handle -> ignored
+    await wrapper.find('[data-test="customize-dashboard-btn"]').trigger('click')
+    const dragHandle = wrapper.find('.drag-handle')
+    const rightClickEvt = new MouseEvent('pointerdown', { button: 2, bubbles: true })
+    dragHandle.element.dispatchEvent(rightClickEvt)
+    expect(document.documentElement.classList.contains('dashboard-dragging')).toBe(false)
+
+    // Also test primary pointerdown (button: 0) on desktop -> initiates drag, then Escape cancels
+    const el = dragHandle.element as HTMLElement
+    el.setPointerCapture = vi.fn()
+    el.hasPointerCapture = vi.fn(() => true)
+    el.releasePointerCapture = vi.fn()
+    el.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }))
+    expect(document.documentElement.classList.contains('dashboard-dragging')).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(document.documentElement.classList.contains('dashboard-dragging')).toBe(false)
+
+    // Open confirmation modal and start createMeeting (pending promise)
+    await wrapper.find('[data-test="create-meeting-trigger"]').trigger('click')
+    await wrapper.find('[data-test="confirm-create-meeting"]').trigger('click')
+    await flushPromises()
+
+    // While in-flight, pressing Escape / close does not close modal
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[data-test="confirm-create-meeting"]').exists()).toBe(true)
+
+    // Resolve creation
+    resolveCreate({ id: 'm-created', date: '2026-12-23', status: 'open' })
+    await flushPromises()
+    expect(mockPush).toHaveBeenCalledWith('/meetings/active')
+
+    // If viewport shrinks back to mobile while confirmation modal is open, confirming is guarded
+    await wrapper.find('[data-test="create-meeting-trigger"]').trigger('click')
+    mobileMatches = true
+    listeners.forEach((cb) => cb())
+    await flushPromises()
+    await wrapper.find('[data-test="confirm-create-meeting"]').trigger('click')
+    expect(meetingsApi.createMeeting).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -341,7 +436,7 @@ describe('MetricCard & ActivityItem responsive rendering (#416)', () => {
     expect(wrapper.text()).toContain('↑12.5%')
   })
 
-  it('renders ActivityItem with tabular-nums and break-words without overflow', () => {
+  it('renders ActivityItem with tabular-nums and break-words for both populated and minimal props', () => {
     const wrapper = mount(ActivityItem, {
       props: {
         type: 'LOAN_PAYMENT',
@@ -355,5 +450,16 @@ describe('MetricCard & ActivityItem responsive rendering (#416)', () => {
     expect(wrapper.classes()).toContain('min-w-0')
     expect(wrapper.text()).toContain('Carlos Andrés Rodríguez')
     expect(wrapper.find('.tabular-nums').exists()).toBe(true)
+
+    const zeroWrapper = mount(ActivityItem, {
+      props: {
+        type: 'MEMBER_REGISTRATION',
+        description: 'Registro de socio sin monto',
+        amount: 0,
+        timestamp: new Date().toISOString()
+      }
+    })
+    expect(zeroWrapper.text()).toContain('Registro de socio sin monto')
+    expect(zeroWrapper.find('.tabular-nums').exists()).toBe(false)
   })
 })
