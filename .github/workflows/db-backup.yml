@@ -1,0 +1,136 @@
+name: Neon Postgres Automated Backup
+
+on:
+  schedule:
+    # Weekly backup every Sunday at 03:00 UTC
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: 'Artifact retention in days (1-90)'
+        required: false
+        default: '30'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backup-neon-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate inputs and required secrets
+        id: validate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          RAW_RETENTION_DAYS: ${{ github.event.inputs.retention_days || '30' }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RAW_RETENTION_DAYS" =~ ^[0-9]+$ ]] || [ "$RAW_RETENTION_DAYS" -lt 1 ] || [ "$RAW_RETENTION_DAYS" -gt 90 ]; then
+            echo "::error::Invalid retention_days value '${RAW_RETENTION_DAYS}'. Must be an integer between 1 and 90."
+            exit 1
+          fi
+          echo "retention_days=${RAW_RETENTION_DAYS}" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing required GitHub Actions secret 'DATABASE_URL'. Configure it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          if [ -z "$BACKUP_ENCRYPTION_KEY" ] || [ "${#BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "::error::Missing or too-short GitHub Actions secret 'BACKUP_ENCRYPTION_KEY' (minimum 32 characters). Generate one with: openssl rand -base64 32"
+            exit 1
+          fi
+
+          BACKUP_DIR="$(mktemp -d)"
+          echo "BACKUP_DIR=${BACKUP_DIR}" >> "$GITHUB_ENV"
+
+      - name: Install PostgreSQL client matching Neon server version
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg postgresql-client
+
+          SERVER_VERSION_NUM="$(psql "$DATABASE_URL" -Atc "SHOW server_version_num")"
+          SERVER_MAJOR=$((SERVER_VERSION_NUM / 10000))
+          LOCAL_MAJOR="$(pg_dump --version | awk '{print $3}' | cut -d. -f1)"
+
+          echo "Neon PostgreSQL major version: ${SERVER_MAJOR}"
+          echo "Local pg_dump major version: ${LOCAL_MAJOR}"
+
+          if [ "$SERVER_MAJOR" -gt "$LOCAL_MAJOR" ]; then
+            echo "Installing postgresql-client-${SERVER_MAJOR} from official PGDG repository..."
+            sudo install -d -m 0755 /etc/apt/keyrings
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /etc/apt/keyrings/postgresql.gpg
+            echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends "postgresql-client-${SERVER_MAJOR}"
+            echo "/usr/lib/postgresql/${SERVER_MAJOR}/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Dump, compress, encrypt, and verify backup
+        id: backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+
+          TIMESTAMP="$(date -u +%Y%m%d_%H%M%S)"
+          PREFIX="backup_neon_${TIMESTAMP}"
+          RAW_GZ="${BACKUP_DIR}/${PREFIX}.sql.gz"
+          ENC_FILE="${BACKUP_DIR}/${PREFIX}.sql.gz.enc"
+          CHECKSUM_FILE="${BACKUP_DIR}/${PREFIX}.sql.gz.enc.sha256"
+
+          echo "Generating PostgreSQL dump..."
+          pg_dump "$DATABASE_URL" --no-owner --no-privileges --format=plain | gzip -9 > "$RAW_GZ"
+
+          if [ ! -s "$RAW_GZ" ]; then
+            echo "::error::Generated dump file is empty."
+            exit 1
+          fi
+          gzip -t "$RAW_GZ"
+
+          echo "Encrypting backup with AES-256-CBC (PBKDF2, 600000 iterations)..."
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt \
+            -in "$RAW_GZ" \
+            -out "$ENC_FILE" \
+            -pass env:BACKUP_ENCRYPTION_KEY
+
+          (cd "$BACKUP_DIR" && sha256sum "${PREFIX}.sql.gz.enc" > "${PREFIX}.sql.gz.enc.sha256")
+
+          echo "Verifying encrypted backup integrity in memory..."
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in "$ENC_FILE" \
+            -pass env:BACKUP_ENCRYPTION_KEY | gzip -t
+
+          rm -f "$RAW_GZ"
+
+          echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
+          echo "enc_file=${ENC_FILE}" >> "$GITHUB_OUTPUT"
+          echo "checksum_file=${CHECKSUM_FILE}" >> "$GITHUB_OUTPUT"
+          echo "Encrypted backup size: $(du -h "$ENC_FILE" | cut -f1)"
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-backup-${{ steps.backup.outputs.timestamp }}
+          path: |
+            ${{ steps.backup.outputs.enc_file }}
+            ${{ steps.backup.outputs.checksum_file }}
+          retention-days: ${{ steps.validate.outputs.retention_days }}
+          if-no-files-found: error
+
+      - name: Cleanup temporary backup files
+        if: always()
+        run: |
+          if [ -n "${BACKUP_DIR:-}" ] && [ -d "${BACKUP_DIR}" ]; then
+            rm -rf "${BACKUP_DIR}"
+          fi
