@@ -434,7 +434,6 @@ function handleGoToActiveMeeting() {
 }
 
 function openCreateMeetingModal() {
-  if (isMobile.value) return
   createMeetingError.value = null
   showCreateMeetingModal.value = true
 }
