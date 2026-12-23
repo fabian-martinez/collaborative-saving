@@ -320,5 +320,298 @@ describe('LoanBreakdownModal principal-only monthly payment', () => {
     expect(text).toContain('100.000')
     expect(text).toContain('10.000')
     expect(text).toContain('110.000')
+    // Uses shared Modal.vue with accessible close button
+    expect(wrapper.find('button[aria-label="Cerrar modal"]').exists()).toBe(true)
+  })
+})
+
+describe('MemberDetailView responsive, @container, OperationGuard, and unified modals (#418)', () => {
+  const originalMatchMedia = window.matchMedia
+
+  function mockViewport(matches: Record<string, boolean>) {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: (query: string) =>
+        ({
+          media: query,
+          matches: Boolean(matches[query]),
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => true
+        }) as unknown as MediaQueryList
+    })
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.spyOn(membersApi, 'getMemberById').mockResolvedValue({
+      id: 'member-1',
+      name: 'MARIA LOPEZ',
+      email: 'maria.lopez@example.com',
+      role: 'member',
+      status: 'active',
+      registration_date: '2025-08-30T00:00:00Z'
+    })
+    vi.spyOn(membersApi, 'getMemberDues').mockResolvedValue([])
+    vi.spyOn(membersApi, 'getMemberPayments').mockResolvedValue([])
+    vi.spyOn(membersApi, 'getMemberPurchases').mockResolvedValue([])
+    vi.spyOn(membersApi, 'getMemberLoans').mockResolvedValue([])
+    vi.spyOn(membersApi, 'getMemberStockSubscriptions').mockResolvedValue([])
+    vi.spyOn(ledgerApi, 'getLedgerEntries').mockResolvedValue({
+      data: [],
+      page: 1,
+      limit: 500,
+      total: 0
+    })
+  })
+
+  it('collapses profile card by default on mobile/tablet, expands on toggle, uses @container KPI grid, and blocks profile edit on mobile', async () => {
+    const {
+      MOBILE_MEDIA_QUERY,
+      TABLET_MEDIA_QUERY,
+      DESKTOP_MEDIA_QUERY,
+      COARSE_POINTER_MEDIA_QUERY
+    } = await import('@/shared/composables/useDeviceCapabilities')
+
+    mockViewport({
+      [MOBILE_MEDIA_QUERY]: true,
+      [TABLET_MEDIA_QUERY]: false,
+      [DESKTOP_MEDIA_QUERY]: false,
+      [COARSE_POINTER_MEDIA_QUERY]: true
+    })
+
+    try {
+      const wrapper = mount(MemberDetailView, {
+        global: {
+          stubs: {
+            RegisterPaymentModal: true,
+            PaymentDetailModal: true,
+            EditLoanTermsModal: true,
+            LoanBreakdownModal: true,
+            MemberForm: true,
+            Modal: true
+          }
+        }
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 25))
+
+      const toggleBtn = wrapper.find('[data-test="toggle-profile-btn"]')
+      expect(toggleBtn.exists()).toBe(true)
+      expect(toggleBtn.attributes('aria-expanded')).toBe('false')
+      expect(wrapper.find('[data-test="profile-details-panel"]').classes()).toContain('hidden')
+
+      await toggleBtn.trigger('click')
+      expect(toggleBtn.attributes('aria-expanded')).toBe('true')
+      expect(wrapper.find('[data-test="profile-details-panel"]').classes()).toContain('block')
+
+      // KPI grid uses Tailwind v4 @container breakpoints
+      const kpiGrid = wrapper.find('[data-test="member-kpis-grid"]')
+      expect(kpiGrid.classes()).toContain('@md:grid-cols-2')
+      expect(kpiGrid.classes()).toContain('@3xl:grid-cols-3')
+
+      // Mobile OperationGuard hides profile Edit button and shows read-only banner
+      expect(wrapper.find('[data-test="edit-member-profile-btn"]').exists()).toBe(false)
+      expect(wrapper.find('[role="status"]').exists()).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia
+      })
+    }
+  })
+
+  it('hides loan Edit buttons and Exportar CSV on mobile, renders mobile cards in tabs, and guards EditLoanTermsModal', async () => {
+    const {
+      MOBILE_MEDIA_QUERY,
+      TABLET_MEDIA_QUERY,
+      DESKTOP_MEDIA_QUERY,
+      COARSE_POINTER_MEDIA_QUERY
+    } = await import('@/shared/composables/useDeviceCapabilities')
+
+    mockViewport({
+      [MOBILE_MEDIA_QUERY]: true,
+      [TABLET_MEDIA_QUERY]: false,
+      [DESKTOP_MEDIA_QUERY]: false,
+      [COARSE_POINTER_MEDIA_QUERY]: true
+    })
+
+    try {
+      const store = useMemberDetailStore()
+      const sampleLoan = {
+        id: 'l-1',
+        member_id: 'm-1',
+        loan_type: 'corriente',
+        approved_amount: 1000000,
+        disbursed_amount: 1000000,
+        outstanding_balance: 500000,
+        monthly_payment_amount: 100000,
+        interest_rate: 1.5,
+        term: 10,
+        status: 'active',
+        creation_date: '2026-01-01'
+      }
+      store.loans = [sampleLoan]
+      store.paymentSchedule = {
+        projected_payments: [
+          {
+            loan_id: 'l-1',
+            loan_type: 'corriente',
+            date: '2026-12-30',
+            payment_number: 2,
+            principal_amount: 100000,
+            interest_amount: 7500,
+            total_amount: 107500,
+            status: 'upcoming'
+          }
+        ]
+      } as never
+      store.payments = [
+        {
+          operation_id: 'op-12345678',
+          type: 'loan_payment',
+          description: 'Pago cuota #1',
+          total_amount: 107500,
+          date: '2026-11-30T12:00:00Z',
+          meeting_id: 'm-1',
+          entries: [{ account_type: 'CASH', amount: 107500, description: 'Ingreso caja' }]
+        }
+      ]
+      store.ledgerEntries = [
+        {
+          id: 'le-1',
+          operation_id: 'op-1',
+          account_type: 'INSURANCE_INCOME',
+          amount: -25000,
+          created_at: '2026-11-24T12:00:00Z',
+          description: 'Seguro'
+        }
+      ]
+
+      // TabLoansAndSchedule: @container grid, Edit hidden on mobile, schedule mobile cards
+      const { default: TabLoansAndSchedule } = await import(
+        '@/features/members/views/tabs/TabLoansAndSchedule.vue'
+      )
+      const loansWrapper = mount(TabLoansAndSchedule, { props: { memberId: 'm-1', store } })
+      expect(loansWrapper.find('[data-test="loans-cards-grid"]').classes()).toContain('@md:grid-cols-2')
+      expect(loansWrapper.find('[data-test="loans-edit-btn"]').exists()).toBe(false)
+      expect(loansWrapper.find('[data-test="schedule-mobile-card"]').exists()).toBe(true)
+
+      // TabMovements: Exportar CSV hidden on mobile, movement mobile cards rendered
+      const { default: TabMovements } = await import(
+        '@/features/members/views/tabs/TabMovements.vue'
+      )
+      const movementsWrapper = mount(TabMovements, { props: { memberId: 'm-1', store } })
+      expect(movementsWrapper.find('[data-test="movements-export-csv-btn"]').exists()).toBe(false)
+      expect(movementsWrapper.find('[data-test="movement-mobile-card"]').exists()).toBe(true)
+
+      // TabMemberAccounts: @container grid and account entry mobile cards
+      const { default: TabMemberAccounts } = await import(
+        '@/features/members/views/tabs/TabMemberAccounts.vue'
+      )
+      const accountsWrapper = mount(TabMemberAccounts, { props: { memberId: 'm-1', store } })
+      expect(accountsWrapper.find('[data-test="accounts-cards-grid"]').classes()).toContain('@md:grid-cols-2')
+      expect(accountsWrapper.find('[data-test="account-entry-mobile-card"]').exists()).toBe(true)
+
+      // EditLoanTermsModal: unified Modal.vue + OperationGuard blocks form on mobile
+      const { default: EditLoanTermsModal } = await import(
+        '@/features/members/components/EditLoanTermsModal.vue'
+      )
+      const editModalWrapper = mount(EditLoanTermsModal, {
+        props: { visible: true, loan: sampleLoan }
+      })
+      expect(editModalWrapper.find('button[aria-label="Cerrar modal"]').exists()).toBe(true)
+      expect(editModalWrapper.find('form:not(.modal-backdrop)').exists()).toBe(false)
+      expect(editModalWrapper.text()).toContain('Editar condiciones de préstamo no disponible en móvil')
+
+      // PaymentDetailModal: renders mobile cards for entries
+      const { default: PaymentDetailModal } = await import(
+        '@/features/members/components/PaymentDetailModal.vue'
+      )
+      const payModalWrapper = mount(PaymentDetailModal, {
+        props: { visible: true, payment: store.payments[0] }
+      })
+      expect(payModalWrapper.text()).toContain('CASH')
+      expect(payModalWrapper.find('table').exists()).toBe(false)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia
+      })
+    }
+  })
+
+  it('allows EditLoanTermsModal submission and Exportar CSV on desktop/tablet', async () => {
+    const {
+      MOBILE_MEDIA_QUERY,
+      TABLET_MEDIA_QUERY,
+      DESKTOP_MEDIA_QUERY,
+      COARSE_POINTER_MEDIA_QUERY
+    } = await import('@/shared/composables/useDeviceCapabilities')
+    const { loansApi } = await import('@/api/loans.api')
+
+    mockViewport({
+      [MOBILE_MEDIA_QUERY]: false,
+      [TABLET_MEDIA_QUERY]: true,
+      [DESKTOP_MEDIA_QUERY]: false,
+      [COARSE_POINTER_MEDIA_QUERY]: true
+    })
+
+    try {
+      const updateSpy = vi.spyOn(loansApi, 'updateLoanTerms').mockResolvedValue({} as never)
+      const { default: EditLoanTermsModal } = await import(
+        '@/features/members/components/EditLoanTermsModal.vue'
+      )
+      const wrapper = mount(EditLoanTermsModal, {
+        props: {
+          visible: true,
+          loan: {
+            id: 'l-1',
+            member_id: 'm-1',
+            loan_type: 'corriente',
+            approved_amount: 1000000,
+            disbursed_amount: 1000000,
+            outstanding_balance: 500000,
+            monthly_payment_amount: 100000,
+            interest_rate: 1.5,
+            term: 10,
+            status: 'active',
+            creation_date: '2026-01-01'
+          }
+        }
+      })
+
+      expect(wrapper.find('form').exists()).toBe(true)
+      await wrapper.find('form').trigger('submit.prevent')
+      expect(updateSpy).toHaveBeenCalledWith('l-1', {
+        interest_rate: 1.5,
+        monthly_payment_amount: 100000,
+        term: 10
+      })
+
+      // Escape closes Modal.vue
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(wrapper.emitted('close')).toBeTruthy()
+
+      // Exportar CSV visible on tablet/desktop
+      const store = useMemberDetailStore()
+      const { default: TabMovements } = await import(
+        '@/features/members/views/tabs/TabMovements.vue'
+      )
+      const movWrapper = mount(TabMovements, { props: { memberId: 'm-1', store } })
+      expect(movWrapper.find('[data-test="movements-export-csv-btn"]').exists()).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia
+      })
+    }
   })
 })

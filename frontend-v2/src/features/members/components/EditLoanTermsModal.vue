@@ -1,75 +1,96 @@
 <template>
-  <dialog :open="visible" class="modal" :class="{ 'modal-open': visible }">
-    <div class="modal-box">
-      <h3 class="font-bold text-lg mb-4">
-        Editar Condiciones — {{ loan?.loan_type }}
-      </h3>
-
-      <div v-if="error" class="alert alert-error text-sm mb-4">
+  <Modal
+    :show="visible"
+    :title="modalTitle"
+    max-width="max-w-lg"
+    @close="$emit('close')"
+  >
+    <OperationGuard operation-name="Editar condiciones de préstamo" mode="replace">
+      <div v-if="error" role="alert" class="alert alert-error text-sm mb-4">
         <span>{{ error }}</span>
       </div>
 
-      <form v-if="loan" @submit.prevent="handleSubmit" class="space-y-4">
+      <form v-if="loan" :id="formId" @submit.prevent="handleSubmit" class="space-y-4">
         <div class="form-control">
-          <label class="label">
-            <span class="label-text">Tasa de interés (%)</span>
+          <label class="label" :for="`${formId}-interest-rate`">
+            <span class="label-text font-medium">Tasa de interés (%)</span>
           </label>
           <input
+            :id="`${formId}-interest-rate`"
             v-model.number="form.interest_rate"
             type="number"
+            inputmode="decimal"
             step="0.01"
             min="0"
             required
-            class="input input-bordered w-full"
+            class="input input-bordered w-full min-h-11"
           />
         </div>
 
         <div class="form-control">
-          <label class="label">
-            <span class="label-text">Cuota mensual</span>
+          <label class="label" :for="`${formId}-monthly-payment`">
+            <span class="label-text font-medium">Cuota mensual</span>
           </label>
           <input
+            :id="`${formId}-monthly-payment`"
             v-model.number="form.monthly_payment_amount"
             type="number"
+            inputmode="numeric"
             step="1"
             min="0"
             required
-            class="input input-bordered w-full"
+            class="input input-bordered w-full min-h-11"
           />
         </div>
 
         <div class="form-control">
-          <label class="label">
-            <span class="label-text">Plazo (meses)</span>
+          <label class="label" :for="`${formId}-term`">
+            <span class="label-text font-medium">Plazo (meses)</span>
           </label>
           <input
+            :id="`${formId}-term`"
             v-model.number="form.term"
             type="number"
+            inputmode="numeric"
             step="1"
             min="1"
             required
-            class="input input-bordered w-full"
+            class="input input-bordered w-full min-h-11"
           />
         </div>
+      </form>
+    </OperationGuard>
 
-        <div class="modal-action">
-          <button type="button" class="btn btn-ghost" @click="$emit('close')" :disabled="saving">
-            Cancelar
-          </button>
-          <button type="submit" class="btn btn-primary" :disabled="saving">
+    <template #footer>
+      <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 w-full">
+        <button
+          type="button"
+          class="btn btn-ghost min-h-11"
+          :disabled="saving"
+          @click="$emit('close')"
+        >
+          Cancelar
+        </button>
+        <OperationGuard operation-name="Editar condiciones de préstamo" mode="hide">
+          <button
+            v-if="loan"
+            type="submit"
+            :form="formId"
+            class="btn btn-primary min-h-11"
+            :disabled="saving"
+          >
             {{ saving ? 'Guardando...' : 'Guardar cambios' }}
           </button>
-        </div>
-      </form>
-    </div>
-    <form method="dialog" class="modal-backdrop" @click="$emit('close')">
-      <button type="button">close</button>
-    </form>
-  </dialog>
+        </OperationGuard>
+      </div>
+    </template>
+  </Modal>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch, useId } from 'vue'
+import Modal from '@/shared/components/Modal.vue'
+import OperationGuard from '@/shared/components/OperationGuard.vue'
 import { loansApi } from '@/api/loans.api'
 import type { Loan } from '@/api/members.api'
 
@@ -83,8 +104,13 @@ const emit = defineEmits<{
   saved: []
 }>()
 
+const formId = useId()
 const saving = ref(false)
 const error = ref<string | null>(null)
+
+const modalTitle = computed(() =>
+  props.loan ? `Editar Condiciones — ${props.loan.loan_type}` : 'Editar Condiciones'
+)
 
 const form = reactive({
   interest_rate: 0,
