@@ -230,7 +230,28 @@ describe('MemberForm accessibility and touch inputs (#417)', () => {
     expect(phoneInput.exists()).toBe(true)
     expect(phoneInput.attributes('inputmode')).toBe('tel')
 
+    const inputs = wrapper.findAll('input')
+    await inputs[0].setValue('Ana María Ruiz')
+    await inputs[1].setValue('ana.ruiz@example.com')
+    await inputs[2].setValue('1030405060')
+    await inputs[3].setValue('3112223344')
+    await inputs[4].setValue('Carrera 15 #40-10')
+    await inputs[5].setValue('Luis Ruiz')
+
     await wrapper.find('form').trigger('submit.prevent')
-    expect(wrapper.emitted('submit')).toBeTruthy()
+    const submitted = wrapper.emitted('submit')
+    expect(submitted).toBeTruthy()
+    expect(submitted![0][0]).toMatchObject({
+      name: 'Ana María Ruiz',
+      email: 'ana.ruiz@example.com',
+      identification_number: '1030405060',
+      phone: '3112223344',
+      address: 'Carrera 15 #40-10',
+      beneficiary: 'Luis Ruiz'
+    })
+
+    const cancelBtn = wrapper.find('button[type="button"]')
+    await cancelBtn.trigger('click')
+    expect(wrapper.emitted('cancel')).toBeTruthy()
   })
 })
