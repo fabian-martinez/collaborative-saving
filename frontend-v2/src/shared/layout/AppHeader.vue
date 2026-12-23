@@ -7,7 +7,7 @@ import { formatDate } from '@/shared/utils/formatters'
 
 const notifications = ref(0) // Mock - esto vendrá del store después
 const userInitials = ref('AD') // Mock - esto vendrá del store después
-const { isCollapsed, isMobileOpen, toggleMobile } = useSidebar()
+const { isMobileOpen, toggleMobile } = useSidebar()
 
 const meetingsStore = useMeetingsStore()
 const activeMeeting = computed(() => meetingsStore.activeMeeting)
@@ -20,48 +20,50 @@ const formattedMeetingDate = computed(() => {
 
 <template>
   <header
-    class="bg-base-100 shadow-md h-12 px-4 fixed top-0 right-0 left-0 z-10 transition-all duration-300 flex items-center"
-    :class="{
-      'lg:left-72': !isCollapsed,
-      'lg:left-20': isCollapsed
-    }"
+    class="bg-base-100 shadow-sm border-b border-outline-variant/40 min-h-14 px-3 sm:px-4 pt-[env(safe-area-inset-top,0px)] sticky top-0 z-30 shrink-0 flex items-center"
   >
-    <div class="flex items-center justify-between gap-4 w-full">
-      <!-- Botón hamburguesa (solo móvil) -->
+    <div class="flex items-center justify-between gap-2 sm:gap-4 w-full min-w-0">
+      <!-- Botón hamburguesa (móvil y tablet) -->
       <button
+        type="button"
         @click="toggleMobile"
-        class="btn btn-ghost btn-circle btn-sm lg:hidden"
+        class="btn btn-ghost btn-circle min-h-11 min-w-11 lg:hidden shrink-0"
         :aria-label="isMobileOpen ? 'Cerrar menú' : 'Abrir menú'"
         :title="isMobileOpen ? 'Cerrar menú' : 'Abrir menú'"
         :aria-expanded="isMobileOpen"
+        aria-controls="app-sidebar"
       >
-        <Menu class="w-6 h-6" />
+        <Menu class="w-6 h-6" aria-hidden="true" />
       </button>
 
       <!-- Reunión Activa -->
       <div
         v-if="hasActiveMeeting"
-        class="flex items-center gap-2 px-2.5 py-1 bg-primary/10 text-primary rounded-lg border border-primary/20"
+        class="flex items-center gap-2 px-2.5 py-1 bg-primary/10 text-primary rounded-lg border border-primary/20 min-w-0 max-w-full overflow-hidden"
       >
-        <Calendar class="w-5 h-5" />
-        <div class="flex flex-col">
-          <span class="text-xs font-semibold">Reunión Activa</span>
-          <span class="text-xs">{{ formattedMeetingDate }}</span>
+        <Calendar class="w-5 h-5 shrink-0" aria-hidden="true" />
+        <div class="flex flex-col min-w-0">
+          <span class="text-xs font-semibold truncate">Reunión Activa</span>
+          <span class="text-xs truncate">{{ formattedMeetingDate }}</span>
         </div>
       </div>
 
       <!-- Spacer para empujar elementos a la derecha -->
-      <div class="flex-1"></div>
+      <div class="flex-1 min-w-0"></div>
 
       <!-- Right Side: Notifications and User -->
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <!-- Notifications -->
         <div class="relative">
-          <button class="btn btn-ghost btn-circle btn-sm" aria-label="Notificaciones">
-            <Bell class="w-6 h-6" />
+          <button
+            type="button"
+            class="btn btn-ghost btn-circle min-h-11 min-w-11"
+            aria-label="Notificaciones"
+          >
+            <Bell class="w-6 h-6" aria-hidden="true" />
             <span
               v-if="notifications > 0"
-              class="absolute top-0 right-0 badge badge-error badge-xs"
+              class="absolute top-1 right-1 badge badge-error badge-xs"
             >
               {{ notifications }}
             </span>
@@ -69,8 +71,8 @@ const formattedMeetingDate = computed(() => {
         </div>
 
         <!-- User Avatar -->
-        <div class="avatar placeholder">
-          <div class="bg-primary text-primary-content rounded-full w-8 h-8 flex items-center justify-center">
+        <div class="avatar placeholder shrink-0">
+          <div class="bg-primary text-primary-content rounded-full w-9 h-9 flex items-center justify-center">
             <span class="text-sm font-semibold">{{ userInitials }}</span>
           </div>
         </div>

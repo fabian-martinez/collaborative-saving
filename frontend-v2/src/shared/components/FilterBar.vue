@@ -1,81 +1,102 @@
 <template>
-  <div class="filter-bar">
-    <div class="filter-group">
-      <slot name="filters">
-        <div v-if="filters.type" class="filter-item">
-          <label class="filter-label">Tipo</label>
-          <select
-            v-model="localFilters.type"
-            @change="updateFilters"
-            class="filter-select"
-          >
-            <option value="">Todos</option>
-            <option v-for="option in filterOptions.type" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-
-        <div v-if="filters.meetingId" class="filter-item">
-          <label class="filter-label">Reunión</label>
-          <select
-            v-model="localFilters.meetingId"
-            @change="updateFilters"
-            class="filter-select"
-          >
-            <option value="">Todas</option>
-            <option v-for="meeting in meetings" :key="meeting.id" :value="meeting.id">
-              {{ meeting.name || meeting.id }}
-            </option>
-          </select>
-        </div>
-
-        <div v-if="filters.dateRange" class="filter-item date-range">
-          <label class="filter-label">Rango de fechas</label>
-          <div class="date-inputs">
-            <input
-              v-model="localFilters.startDate"
-              type="date"
+  <div
+    class="@container w-full max-w-full min-w-0 rounded-box border border-outline-variant/60 bg-surface-container-low p-3 sm:p-4 mb-4"
+  >
+    <div class="flex flex-col lg:flex-row lg:items-end gap-3 w-full min-w-0">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end gap-3 flex-1 min-w-0">
+        <slot name="filters">
+          <div v-if="filters.type" class="flex flex-col gap-1.5 min-w-0 lg:min-w-40">
+            <label :for="typeId" class="text-label-md font-medium text-on-surface-variant">
+              Tipo
+            </label>
+            <select
+              :id="typeId"
+              v-model="localFilters.type"
               @change="updateFilters"
-              class="filter-input"
-              placeholder="Desde"
-            />
-            <span class="date-separator">-</span>
-            <input
-              v-model="localFilters.endDate"
-              type="date"
+              class="select select-bordered w-full min-w-0 bg-base-100"
+            >
+              <option value="">Todos</option>
+              <option v-for="option in filterOptions.type" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+          </div>
+
+          <div v-if="filters.meetingId" class="flex flex-col gap-1.5 min-w-0 lg:min-w-44">
+            <label :for="meetingId" class="text-label-md font-medium text-on-surface-variant">
+              Reunión
+            </label>
+            <select
+              :id="meetingId"
+              v-model="localFilters.meetingId"
               @change="updateFilters"
-              class="filter-input"
-              placeholder="Hasta"
+              class="select select-bordered w-full min-w-0 bg-base-100"
+            >
+              <option value="">Todas</option>
+              <option v-for="meeting in meetings" :key="meeting.id" :value="meeting.id">
+                {{ meeting.name || meeting.id }}
+              </option>
+            </select>
+          </div>
+
+          <div v-if="filters.dateRange" class="flex flex-col gap-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
+            <span class="text-label-md font-medium text-on-surface-variant">Rango de fechas</span>
+            <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 min-w-0">
+              <input
+                :id="startDateId"
+                v-model="localFilters.startDate"
+                type="date"
+                aria-label="Fecha desde"
+                @change="updateFilters"
+                class="input input-bordered w-full min-w-0 bg-base-100"
+              />
+              <span class="hidden sm:inline text-on-surface-variant font-medium text-center" aria-hidden="true">-</span>
+              <input
+                :id="endDateId"
+                v-model="localFilters.endDate"
+                type="date"
+                aria-label="Fecha hasta"
+                @change="updateFilters"
+                class="input input-bordered w-full min-w-0 bg-base-100"
+              />
+            </div>
+          </div>
+
+          <div v-if="filters.search" class="flex flex-col gap-1.5 min-w-0 sm:col-span-2 lg:flex-1 lg:min-w-48">
+            <label :for="searchId" class="text-label-md font-medium text-on-surface-variant">
+              Buscar
+            </label>
+            <input
+              :id="searchId"
+              :value="searchQuery"
+              type="search"
+              enterkeyhint="search"
+              @input="onSearchInput"
+              class="input input-bordered w-full min-w-0 bg-base-100"
+              placeholder="Buscar..."
             />
           </div>
-        </div>
+        </slot>
+      </div>
 
-        <div v-if="filters.search" class="filter-item search-item">
-          <label class="filter-label">Buscar</label>
-          <input
-            :value="searchQuery"
-            type="text"
-            @input="onSearchInput"
-            class="filter-input search-input"
-            placeholder="Buscar..."
-          />
-        </div>
-      </slot>
-    </div>
-
-    <div v-if="showActions" class="filter-actions">
-      <slot name="actions">
-        <button v-if="hasActiveFilters" @click="clearFilters" class="btn btn-sm btn-ghost">
-          Limpiar
-        </button>
-      </slot>
+      <div v-if="showActions" class="flex items-center justify-end gap-2 shrink-0">
+        <slot name="actions">
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            @click="clearFilters"
+            class="btn btn-ghost min-h-11 lg:btn-sm"
+          >
+            Limpiar
+          </button>
+        </slot>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDebounce } from '@/shared/composables/useDebounce'
 
@@ -112,7 +133,7 @@ const props = withDefaults(
     persistToUrl: true,
     debounceMs: 300,
     filterOptions: () => ({ type: [] }),
-    meetings: () => []
+    meetings: () => [],
   }
 )
 
@@ -123,29 +144,38 @@ const emit = defineEmits<{
 const route = useRoute()
 const router = useRouter()
 
+const baseId = useId()
+const typeId = `${baseId}-type`
+const meetingId = `${baseId}-meeting`
+const startDateId = `${baseId}-start-date`
+const endDateId = `${baseId}-end-date`
+const searchId = `${baseId}-search`
+
+const FILTER_KEYS = ['type', 'meetingId', 'startDate', 'endDate', 'search'] as const
+
 const localFilters = ref<Record<string, unknown>>({
   type: '',
   meetingId: '',
   startDate: '',
   endDate: '',
-  search: ''
+  search: '',
 })
 
 const hasActiveFilters = computed(() => {
-  return Object.values(localFilters.value).some(value => value !== '')
+  return Object.values(localFilters.value).some((value) => value !== '')
 })
 
 function updateFilters() {
   const activeFilters: Record<string, unknown> = {}
-  
+
   Object.entries(localFilters.value).forEach(([key, value]) => {
     if (value && value !== '') {
       activeFilters[key] = value
     }
   })
-  
+
   emit('update:filters', activeFilters)
-  
+
   if (props.persistToUrl) {
     updateUrl(activeFilters)
   }
@@ -153,25 +183,27 @@ function updateFilters() {
 
 function updateUrl(filters: Record<string, unknown>) {
   const query = { ...route.query }
-  
-  Object.entries(filters).forEach(([key, value]) => {
+
+  FILTER_KEYS.forEach((key) => {
+    const value = filters[key]
     if (value) {
       query[key] = String(value)
     } else {
       delete query[key]
     }
   })
-  
+
   router.replace({ query })
 }
 
 function clearFilters() {
+  searchQuery.value = ''
   localFilters.value = {
     type: '',
     meetingId: '',
     startDate: '',
     endDate: '',
-    search: ''
+    search: '',
   }
   updateFilters()
 }
@@ -191,7 +223,7 @@ function onSearchInput(event: Event) {
 
 function loadFiltersFromUrl() {
   if (!props.persistToUrl) return
-  
+
   const query = route.query
   if (query.type) localFilters.value.type = String(query.type)
   if (query.meetingId) localFilters.value.meetingId = String(query.meetingId)
@@ -210,109 +242,12 @@ onMounted(() => {
   }
 })
 
-watch(() => route.query, () => {
-  loadFiltersFromUrl()
-}, { deep: true })
+watch(
+  () => route.query,
+  () => {
+    loadFiltersFromUrl()
+  },
+  { deep: true }
+)
 </script>
-
-<style scoped>
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: flex-end;
-  padding: 1.5rem;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  margin-bottom: 1.5rem;
-}
-
-.filter-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  flex: 1;
-}
-
-.filter-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 150px;
-}
-
-.filter-item.date-range {
-  min-width: 300px;
-}
-
-.filter-item.search-item {
-  flex: 1;
-  min-width: 200px;
-}
-
-.filter-label {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
-}
-
-.filter-select,
-.filter-input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  background: white;
-  transition: all 0.2s ease;
-}
-
-.filter-select:focus,
-.filter-input:focus {
-  outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
-}
-
-.date-inputs {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.date-separator {
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.search-input {
-  width: 100%;
-}
-
-.filter-actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-@media (max-width: 768px) {
-  .filter-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .filter-group {
-    flex-direction: column;
-  }
-
-  .filter-item {
-    min-width: 100%;
-  }
-
-  .filter-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-</style>
 

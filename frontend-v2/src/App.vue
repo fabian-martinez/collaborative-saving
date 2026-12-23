@@ -2,10 +2,10 @@
   <div v-if="route.name === 'login'" class="h-screen w-screen bg-base-200">
     <router-view />
   </div>
-  <div v-else class="flex h-screen bg-base-300">
+  <div v-else class="flex h-dvh w-full overflow-x-clip bg-base-300">
     <AppSidebar />
     <div
-      class="flex flex-1 flex-col ml-0 transition-all duration-300"
+      class="flex flex-1 min-w-0 flex-col ml-0 transition-all duration-300"
       :class="{
         'lg:ml-72': !isCollapsed,
         'lg:ml-20': isCollapsed
@@ -13,10 +13,10 @@
     >
       <AppHeader />
       <main
-        class="flex-1 mt-12 min-h-0"
+        class="flex-1 min-h-0 min-w-0 scroll-pt-4"
         :class="{
-          'p-6 overflow-y-auto': route.name !== 'active-meeting',
-          'p-0 overflow-hidden flex flex-col h-[calc(100vh-3rem)]': route.name === 'active-meeting'
+          'p-3 sm:p-4 lg:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto': route.name !== 'active-meeting',
+          'p-0 overflow-hidden flex flex-col': route.name === 'active-meeting'
         }"
       >
         <router-view />
