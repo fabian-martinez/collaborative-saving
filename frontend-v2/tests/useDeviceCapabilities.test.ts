@@ -15,7 +15,10 @@ import {
 
 type Listener = (event: MediaQueryListEvent) => void
 
-function createMatchMediaMock(initialMatches: Record<string, boolean>) {
+function createMatchMediaMock(
+  initialMatches: Record<string, boolean>,
+  options: { legacyOnly?: boolean; noListeners?: boolean } = {}
+) {
   const listeners = new Map<string, Set<Listener>>()
   const states: Record<string, boolean> = { ...initialMatches }
 
@@ -24,12 +27,41 @@ function createMatchMediaMock(initialMatches: Record<string, boolean>) {
       listeners.set(query, new Set())
     }
 
-    const mql = {
+    if (options.noListeners) {
+      return {
+        media: query,
+        get matches() {
+          return Boolean(states[query])
+        },
+        onchange: null,
+        dispatchEvent: () => true,
+      } as unknown as MediaQueryList
+    }
+
+    if (options.legacyOnly) {
+      return {
+        media: query,
+        get matches() {
+          return Boolean(states[query])
+        },
+        onchange: null,
+        dispatchEvent: () => true,
+        addListener: (cb: Listener) => {
+          listeners.get(query)?.add(cb)
+        },
+        removeListener: (cb: Listener) => {
+          listeners.get(query)?.delete(cb)
+        },
+      } as unknown as MediaQueryList
+    }
+
+    return {
       media: query,
       get matches() {
         return Boolean(states[query])
       },
       onchange: null,
+      dispatchEvent: () => true,
       addEventListener: (_type: string, cb: Listener) => {
         listeners.get(query)?.add(cb)
       },
@@ -42,10 +74,7 @@ function createMatchMediaMock(initialMatches: Record<string, boolean>) {
       removeListener: (cb: Listener) => {
         listeners.get(query)?.delete(cb)
       },
-      dispatchEvent: () => true,
     } as unknown as MediaQueryList
-
-    return mql
   }
 
   const update = (nextMatches: Record<string, boolean>) => {
@@ -85,15 +114,15 @@ describe('useDeviceCapabilities', () => {
       value: undefined,
     })
 
-    const { isMobile, isTablet, isDesktop, isCoarsePointer, deviceType, canOperateCritical } =
-      useDeviceCapabilities()
+    const caps = useDeviceCapabilities()
 
-    expect(isMobile.value).toBe(false)
-    expect(isTablet.value).toBe(false)
-    expect(isDesktop.value).toBe(true)
-    expect(isCoarsePointer.value).toBe(false)
-    expect(deviceType.value).toBe('desktop')
-    expect(canOperateCritical.value).toBe(true)
+    expect(caps.isMobile.value).toBe(false)
+    expect(caps.isTablet.value).toBe(false)
+    expect(caps.isDesktop.value).toBe(true)
+    expect(caps.isCoarsePointer.value).toBe(false)
+    expect(caps.deviceType.value).toBe('desktop')
+    expect(caps.canOperateCritical.value).toBe(true)
+    expect(() => caps.dispose()).not.toThrow()
   })
 
   it('detects mobile, tablet, desktop, and coarse pointer reactively', () => {
@@ -154,5 +183,61 @@ describe('useDeviceCapabilities', () => {
     expect(mock.getListenerCount()).toBe(4)
     scope.stop()
     expect(mock.getListenerCount()).toBe(0)
+  })
+
+  it('supports legacy addListener/removeListener API and manual dispose outside component scope', () => {
+    const mock = createMatchMediaMock(
+      {
+        [MOBILE_MEDIA_QUERY]: false,
+        [TABLET_MEDIA_QUERY]: false,
+        [DESKTOP_MEDIA_QUERY]: false,
+        [COARSE_POINTER_MEDIA_QUERY]: false,
+      },
+      { legacyOnly: true }
+    )
+
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: mock.matchMedia,
+    })
+
+    const caps = useDeviceCapabilities()
+    expect(caps.isDesktop.value).toBe(true)
+    expect(mock.getListenerCount()).toBe(4)
+
+    mock.update({
+      [MOBILE_MEDIA_QUERY]: true,
+      [TABLET_MEDIA_QUERY]: false,
+      [DESKTOP_MEDIA_QUERY]: false,
+      [COARSE_POINTER_MEDIA_QUERY]: true,
+    })
+    expect(caps.isMobile.value).toBe(true)
+    expect(caps.isCoarsePointer.value).toBe(true)
+
+    caps.dispose()
+    expect(mock.getListenerCount()).toBe(0)
+  })
+
+  it('handles MediaQueryList objects without listener registration methods gracefully', () => {
+    const mock = createMatchMediaMock(
+      {
+        [MOBILE_MEDIA_QUERY]: false,
+        [TABLET_MEDIA_QUERY]: true,
+        [DESKTOP_MEDIA_QUERY]: false,
+        [COARSE_POINTER_MEDIA_QUERY]: true,
+      },
+      { noListeners: true }
+    )
+
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: mock.matchMedia,
+    })
+
+    const caps = useDeviceCapabilities()
+    expect(caps.isTablet.value).toBe(true)
+    expect(() => caps.dispose()).not.toThrow()
   })
 })
