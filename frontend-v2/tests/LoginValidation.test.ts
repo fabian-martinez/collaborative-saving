@@ -5,25 +5,37 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { createRouter, createMemoryHistory } from 'vue-router';
 import LoginView from '../src/features/auth/views/LoginView.vue';
+import App from '../src/App.vue';
 import apiClient from '../src/api/client';
+import { useMeetingsStore } from '../src/features/meetings/stores/meetings';
 
 const mockPush = vi.fn();
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();
 let mockQuery: Record<string, string> = {};
+let mockIsAuthenticated = false;
+let mockRouteName = 'login';
 
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush }),
-  useRoute: () => ({ query: mockQuery }),
-}));
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>();
+  return {
+    ...actual,
+    useRouter: () => ({ push: mockPush }),
+    useRoute: () => ({ query: mockQuery, name: mockRouteName }),
+  };
+});
 
 vi.mock('../src/features/auth/stores/authStore', () => ({
   useAuthStore: () => ({
     login: mockLogin,
     logout: mockLogout,
     user: null,
-    isAuthenticated: false,
+    get isAuthenticated() {
+      return mockIsAuthenticated;
+    },
   }),
 }));
 
@@ -41,6 +53,8 @@ describe('LoginView.vue with Email & Password Authentication', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockQuery = {};
+    mockIsAuthenticated = false;
+    mockRouteName = 'login';
   });
 
   it('renders email and password inputs and submit button', () => {
@@ -51,72 +65,68 @@ describe('LoginView.vue with Email & Password Authentication', () => {
     expect(wrapper.find('button[type="submit"]').text()).toContain('Iniciar Sesión');
   });
 
+  it('shows validation error when email or password is empty', async () => {
+    const wrapper = mount(LoginView);
+
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Por favor ingresa tu correo y contraseña.');
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+
   it('logs in successfully and redirects to /dashboard by default', async () => {
-    // ARRANGE
     mockLogin.mockResolvedValue({ uid: 'user-123' });
     vi.mocked(apiClient.get).mockResolvedValue({ data: {} });
 
-    // ACT
     const wrapper = mount(LoginView);
     await wrapper.find('#email').setValue('admin@fondo.com');
     await wrapper.find('#password').setValue('Password123!');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    // ASSERT
     expect(mockLogin).toHaveBeenCalledWith('admin@fondo.com', 'Password123!');
     expect(apiClient.get).toHaveBeenCalledWith('/v2/dashboard');
     expect(mockPush).toHaveBeenCalledWith('/dashboard');
   });
 
   it('redirects to the query redirect path if provided after successful login', async () => {
-    // ARRANGE
     mockQuery = { redirect: '/members' };
     mockLogin.mockResolvedValue({ uid: 'user-123' });
     vi.mocked(apiClient.get).mockResolvedValue({ data: {} });
 
-    // ACT
     const wrapper = mount(LoginView);
     await wrapper.find('#email').setValue('admin@fondo.com');
     await wrapper.find('#password').setValue('Password123!');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    // ASSERT
     expect(mockPush).toHaveBeenCalledWith('/members');
   });
 
   it('displays error when credentials are invalid', async () => {
-    // ARRANGE
-    const invalidCredError = { code: 'auth/invalid-credential' };
-    mockLogin.mockRejectedValue(invalidCredError);
+    mockLogin.mockRejectedValue({ code: 'auth/invalid-credential' });
 
-    // ACT
     const wrapper = mount(LoginView);
     await wrapper.find('#email').setValue('admin@fondo.com');
     await wrapper.find('#password').setValue('wrongpassword');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    // ASSERT
     expect(wrapper.text()).toContain('Correo electrónico o contraseña incorrectos.');
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('displays error and logs out if backend returns 401 unauthorized (user not registered or inactive)', async () => {
-    // ARRANGE
     mockLogin.mockResolvedValue({ uid: 'user-123' });
-    const error401 = { response: { status: 401 } };
-    vi.mocked(apiClient.get).mockRejectedValue(error401);
+    vi.mocked(apiClient.get).mockRejectedValue({ response: { status: 401 } });
 
-    // ACT
     const wrapper = mount(LoginView);
     await wrapper.find('#email').setValue('inactivo@fondo.com');
     await wrapper.find('#password').setValue('Password123!');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    // ASSERT
     expect(mockLogout).toHaveBeenCalled();
     expect(wrapper.text()).toContain(
       'Este correo no está registrado como socio activo en el fondo. Contacta al administrador.',
@@ -124,21 +134,181 @@ describe('LoginView.vue with Email & Password Authentication', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('displays error when rate limited by Firebase', async () => {
-    // ARRANGE
-    const rateLimitError = { code: 'auth/too-many-requests' };
-    mockLogin.mockRejectedValue(rateLimitError);
+  it('displays error when email format is invalid', async () => {
+    mockLogin.mockRejectedValue({ code: 'auth/invalid-email' });
 
-    // ACT
+    const wrapper = mount(LoginView);
+    await wrapper.find('#email').setValue('invalido@fondo.com');
+    await wrapper.find('#password').setValue('Password123!');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Formato de correo electrónico no válido.');
+  });
+
+  it('displays error when rate limited by Firebase', async () => {
+    mockLogin.mockRejectedValue({ code: 'auth/too-many-requests' });
+
     const wrapper = mount(LoginView);
     await wrapper.find('#email').setValue('admin@fondo.com');
     await wrapper.find('#password').setValue('Password123!');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    // ASSERT
     expect(wrapper.text()).toContain(
       'Demasiados intentos fallidos. Por favor, espere un momento antes de intentar de nuevo.',
     );
+  });
+
+  it('displays error when user account is disabled', async () => {
+    mockLogin.mockRejectedValue({ code: 'auth/user-disabled' });
+
+    const wrapper = mount(LoginView);
+    await wrapper.find('#email').setValue('disabled@fondo.com');
+    await wrapper.find('#password').setValue('Password123!');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Esta cuenta ha sido inhabilitada. Contacte al administrador.');
+  });
+
+  it('handles unexpected errors with fallback message and logs out if session was already authenticated', async () => {
+    mockIsAuthenticated = true;
+    mockLogin.mockRejectedValue(null);
+
+    const wrapper = mount(LoginView);
+    await wrapper.find('#email').setValue('admin@fondo.com');
+    await wrapper.find('#password').setValue('Password123!');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Ocurrió un error al iniciar sesión. Intente de nuevo.');
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses min-h-dvh scrollable container, >=48px controls, and autofill attributes', () => {
+    const wrapper = mount(LoginView);
+
+    const container = wrapper.find('main');
+    expect(container.classes()).toContain('min-h-dvh');
+
+    const emailInput = wrapper.find('#email');
+    expect(emailInput.classes()).toContain('min-h-12');
+    expect(emailInput.attributes('name')).toBe('email');
+    expect(emailInput.attributes('autocomplete')).toBe('username');
+    expect(emailInput.attributes('spellcheck')).toBe('false');
+    expect(emailInput.attributes('enterkeyhint')).toBe('next');
+
+    const passwordInput = wrapper.find('#password');
+    expect(passwordInput.classes()).toContain('min-h-12');
+    expect(passwordInput.attributes('name')).toBe('password');
+    expect(passwordInput.attributes('autocomplete')).toBe('current-password');
+    expect(passwordInput.attributes('enterkeyhint')).toBe('done');
+
+    const submitBtn = wrapper.find('button[type="submit"]');
+    expect(submitBtn.classes()).toContain('min-h-12');
+  });
+
+  it('toggles password visibility with an accessible 44x44px button', async () => {
+    const wrapper = mount(LoginView);
+
+    const passwordInput = wrapper.find('#password');
+    const toggleBtn = wrapper.find('button[aria-label="Mostrar contraseña"]');
+    expect(toggleBtn.exists()).toBe(true);
+    expect(toggleBtn.classes()).toContain('min-h-11');
+    expect(toggleBtn.classes()).toContain('min-w-11');
+    expect(toggleBtn.attributes('aria-pressed')).toBe('false');
+    expect(passwordInput.attributes('type')).toBe('password');
+
+    await toggleBtn.trigger('click');
+    expect(passwordInput.attributes('type')).toBe('text');
+    expect(wrapper.find('button[aria-label="Ocultar contraseña"]').attributes('aria-pressed')).toBe('true');
+  });
+
+  it('shows mobile consultation scope notice only on mobile viewports (<768px)', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    try {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) =>
+          ({
+            media: query,
+            matches: query === '(max-width: 767px)',
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => true,
+          }) as unknown as MediaQueryList,
+      });
+
+      const mobileWrapper = mount(LoginView);
+      const notice = mobileWrapper.find('[data-test="mobile-scope-notice"]');
+      expect(notice.exists()).toBe(true);
+      expect(notice.attributes('role')).toBe('note');
+      expect(notice.text()).toContain('modo consulta');
+
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) =>
+          ({
+            media: query,
+            matches: query === '(min-width: 1024px)',
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => true,
+          }) as unknown as MediaQueryList,
+      });
+
+      const desktopWrapper = mount(LoginView);
+      expect(desktopWrapper.find('[data-test="mobile-scope-notice"]').exists()).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it('App.vue wraps /login route in a scrollable min-h-dvh container', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const meetingsStore = useMeetingsStore();
+    vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null);
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/login', name: 'login', component: { template: '<div>Login</div>' } }],
+    });
+    await router.push('/login');
+    await router.isReady();
+
+    mockRouteName = 'login';
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia, router],
+        stubs: {
+          AppSidebar: true,
+          AppHeader: true,
+          ToastContainer: true,
+          ServerLoadingOverlay: true,
+        },
+      },
+    });
+    await flushPromises();
+
+    const loginWrapper = wrapper.find('.min-h-dvh');
+    expect(loginWrapper.exists()).toBe(true);
+    expect(loginWrapper.classes()).toContain('w-full');
+    expect(loginWrapper.classes()).toContain('overflow-y-auto');
+    wrapper.unmount();
   });
 });
