@@ -141,4 +141,99 @@ describe('LoginView.vue with Email & Password Authentication', () => {
       'Demasiados intentos fallidos. Por favor, espere un momento antes de intentar de nuevo.',
     );
   });
+
+  it('uses min-h-dvh scrollable container, >=48px controls, and autofill attributes', () => {
+    const wrapper = mount(LoginView);
+
+    const container = wrapper.find('main');
+    expect(container.classes()).toContain('min-h-dvh');
+
+    const emailInput = wrapper.find('#email');
+    expect(emailInput.classes()).toContain('min-h-12');
+    expect(emailInput.attributes('name')).toBe('email');
+    expect(emailInput.attributes('autocomplete')).toBe('username');
+    expect(emailInput.attributes('spellcheck')).toBe('false');
+    expect(emailInput.attributes('enterkeyhint')).toBe('next');
+
+    const passwordInput = wrapper.find('#password');
+    expect(passwordInput.classes()).toContain('min-h-12');
+    expect(passwordInput.attributes('name')).toBe('password');
+    expect(passwordInput.attributes('autocomplete')).toBe('current-password');
+    expect(passwordInput.attributes('enterkeyhint')).toBe('done');
+
+    const submitBtn = wrapper.find('button[type="submit"]');
+    expect(submitBtn.classes()).toContain('min-h-12');
+  });
+
+  it('toggles password visibility with an accessible 44x44px button', async () => {
+    const wrapper = mount(LoginView);
+
+    const passwordInput = wrapper.find('#password');
+    const toggleBtn = wrapper.find('button[aria-label="Mostrar contraseña"]');
+    expect(toggleBtn.exists()).toBe(true);
+    expect(toggleBtn.classes()).toContain('min-h-11');
+    expect(toggleBtn.classes()).toContain('min-w-11');
+    expect(toggleBtn.attributes('aria-pressed')).toBe('false');
+    expect(passwordInput.attributes('type')).toBe('password');
+
+    await toggleBtn.trigger('click');
+    expect(passwordInput.attributes('type')).toBe('text');
+    expect(wrapper.find('button[aria-label="Ocultar contraseña"]').attributes('aria-pressed')).toBe('true');
+  });
+
+  it('shows mobile consultation scope notice only on mobile viewports (<768px)', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    try {
+      // Mobile (<768px)
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) =>
+          ({
+            media: query,
+            matches: query === '(max-width: 767px)',
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => true,
+          }) as unknown as MediaQueryList,
+      });
+
+      const mobileWrapper = mount(LoginView);
+      const notice = mobileWrapper.find('[data-test="mobile-scope-notice"]');
+      expect(notice.exists()).toBe(true);
+      expect(notice.attributes('role')).toBe('note');
+      expect(notice.text()).toContain('modo consulta');
+
+      // Desktop (>=1024px)
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) =>
+          ({
+            media: query,
+            matches: query === '(min-width: 1024px)',
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => true,
+          }) as unknown as MediaQueryList,
+      });
+
+      const desktopWrapper = mount(LoginView);
+      expect(desktopWrapper.find('[data-test="mobile-scope-notice"]').exists()).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
 });
+

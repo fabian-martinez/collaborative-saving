@@ -1,5 +1,5 @@
 <template>
-  <div v-if="route.name === 'login'" class="h-screen w-screen bg-base-200">
+  <div v-if="route.name === 'login'" class="min-h-dvh w-full overflow-y-auto bg-base-200">
     <router-view />
   </div>
   <div v-else class="flex h-dvh w-full overflow-x-clip bg-base-300">
