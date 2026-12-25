@@ -1,170 +1,164 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': show }">
-    <div class="modal-box max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-      <button aria-label="Cerrar modal"
-        class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+  <dialog
+    v-if="show"
+    class="modal modal-bottom sm:modal-middle modal-open"
+    :aria-labelledby="titleId"
+  >
+    <div
+      class="modal-box w-full sm:w-11/12 max-w-4xl max-h-[90dvh] flex flex-col p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] overscroll-contain min-w-0"
+    >
+      <button
+        type="button"
+        aria-label="Cerrar modal"
+        class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2 no-print"
         @click="$emit('close')"
       >
-        ✕
+        <Xmark class="w-5 h-5" aria-hidden="true" />
       </button>
 
-      <div v-if="loading" class="text-center py-8">
-        <span class="loading loading-spinner loading-lg"></span>
-        <p class="mt-4 text-base-content/70">Cargando recibo...</p>
-      </div>
-
-      <div
-        v-else-if="receiptData"
-        :id="receiptModalId"
-        class="bg-base-100 p-4 md:p-6 rounded-2xl shadow-lg font-sans print-container"
-      >
-        <!-- Encabezado del recibo -->
-        <div class="text-center border-b pb-4 mb-6">
-          <h4 class="text-2xl font-bold mb-2">RECIBO DE OPERACIONES</h4>
-          <p class="text-lg font-semibold">{{ receiptData.member.name }}</p>
-          <p class="text-sm text-base-content/70 mt-1">
-            Reunión #{{ receiptData.meeting.number }} -
-            {{ formatDate(receiptData.meeting.date) }}
-          </p>
-          <p class="text-xs text-base-content/60 mt-2">
-            Emitido: {{ formatDate(new Date()) }}
-          </p>
+      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-1">
+        <div v-if="loading" class="text-center py-8">
+          <span class="loading loading-spinner loading-lg"></span>
+          <p class="mt-4 text-on-surface-variant">Cargando recibo...</p>
         </div>
 
-        <!-- Lista de operaciones -->
-        <div class="space-y-4">
-          <div
-            v-for="operation in receiptData.operations"
-            :key="operation.id"
-            class="border rounded-lg p-4 space-y-3"
-          >
-            <div class="flex items-start justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <component
-                  :is="getOperationIcon(operation.type)"
-                  class="w-5 h-5 text-base-content/70"
-                />
-                <span class="font-semibold">{{
-                  getOperationTypeLabel(operation.type)
-                }}</span>
-              </div>
-              <span class="text-sm text-base-content/70">{{
-                formatDateTime(operation.date)
-              }}</span>
-            </div>
-
-            <p v-if="operation.description" class="text-sm text-base-content/80">
-              {{ operation.description }}
+        <div
+          v-else-if="receiptData"
+          :id="receiptModalId"
+          class="bg-base-100 p-3 sm:p-5 rounded-2xl font-sans print-container min-w-0"
+        >
+          <!-- Encabezado del recibo -->
+          <div class="text-center border-b border-outline-variant/60 pb-4 mb-5">
+            <h3 :id="titleId" class="text-xl sm:text-2xl font-bold mb-1">RECIBO DE OPERACIONES</h3>
+            <p class="text-base sm:text-lg font-semibold break-words">{{ receiptData.member.name }}</p>
+            <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
+              Reunión #{{ receiptData.meeting.number }} -
+              {{ formatDate(receiptData.meeting.date) }}
             </p>
+            <p class="text-xs text-on-surface-variant/80 mt-1">
+              Emitido: {{ formatDate(new Date()) }}
+            </p>
+          </div>
 
-            <!-- Desglose contable -->
+          <!-- Lista de operaciones -->
+          <div class="space-y-4">
             <div
-              v-if="operation.entries && operation.entries.length > 0"
-              class="bg-base-200 rounded p-3 space-y-1"
+              v-for="operation in receiptData.operations"
+              :key="operation.id"
+              class="border border-outline-variant/60 rounded-lg p-3.5 sm:p-4 space-y-3 min-w-0"
             >
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 mb-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <component
+                    :is="getOperationIcon(operation.type)"
+                    class="w-5 h-5 text-on-surface-variant shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span class="font-semibold break-words">
+                    {{ getOperationTypeLabel(operation.type) }}
+                  </span>
+                </div>
+                <span class="text-xs sm:text-sm text-on-surface-variant shrink-0">
+                  {{ formatDateTime(operation.date) }}
+                </span>
+              </div>
+
+              <p v-if="operation.description" class="text-sm text-on-surface-variant break-words">
+                {{ operation.description }}
+              </p>
+
+              <!-- Desglose contable -->
               <div
-                v-for="entry in operation.entries"
-                :key="entry.id"
-                class="flex justify-between text-xs"
+                v-if="operation.entries && operation.entries.length > 0"
+                class="bg-base-200 rounded p-3 space-y-1.5"
               >
-                <span class="text-base-content/70">{{
-                  formatAccountType(entry.account_type)
-                }}</span>
-                <span
-                  class="font-mono"
-                  :class="entry.amount >= 0 ? 'text-success' : 'text-error'"
+                <div
+                  v-for="entry in operation.entries"
+                  :key="entry.id"
+                  class="flex justify-between gap-2 text-xs"
                 >
-                  {{ entry.amount >= 0 ? '+' : '' }}{{ formatCurrency(entry.amount) }}
+                  <span class="text-on-surface-variant break-words">
+                    {{ formatAccountType(entry.account_type) }}
+                  </span>
+                  <span
+                    class="font-mono shrink-0 tabular-nums"
+                    :class="entry.amount >= 0 ? 'text-success' : 'text-error'"
+                  >
+                    {{ entry.amount >= 0 ? '+' : '' }}{{ formatCurrency(entry.amount) }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Total de la operación -->
+              <div class="mt-2 pt-2 border-t border-outline-variant/50 flex justify-between gap-2">
+                <span class="text-sm font-semibold">Total de la operación:</span>
+                <span
+                  class="font-mono font-bold tabular-nums shrink-0"
+                  :class="operationTotals(operation).netCash >= 0 ? 'text-success' : 'text-error'"
+                >
+                  {{ formatCurrency(operationTotals(operation).netCash) }}
                 </span>
               </div>
             </div>
+          </div>
 
-            <!-- Total de la operación -->
-            <div
-              class="mt-2 pt-2 border-t flex justify-between"
-              v-if="operationTotals(operation)"
-            >
-              <span class="text-sm font-semibold">Total de la operación:</span>
+          <!-- Resumen final -->
+          <div class="border-t-2 border-dashed border-outline-variant pt-4 mt-6 space-y-2">
+            <div class="flex justify-between gap-2">
+              <span class="font-semibold">Total Ingresos:</span>
+              <span class="font-mono text-success tabular-nums">
+                {{ formatCurrency(receiptData.summary.totalCashIn) }}
+              </span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="font-semibold">Total Egresos:</span>
+              <span class="font-mono text-error tabular-nums">
+                {{ formatCurrency(receiptData.summary.totalCashOut) }}
+              </span>
+            </div>
+            <div class="flex justify-between gap-2 text-base sm:text-lg font-bold pt-2 border-t border-outline-variant/60">
+              <span>Saldo Neto:</span>
               <span
-                class="font-mono font-bold"
-                :class="
-                  operationTotals(operation).netCash >= 0
-                    ? 'text-success'
-                    : 'text-error'
-                "
+                class="font-mono tabular-nums"
+                :class="receiptData.summary.netCash >= 0 ? 'text-success' : 'text-error'"
               >
-                {{ formatCurrency(operationTotals(operation).netCash) }}
+                {{ formatCurrency(receiptData.summary.netCash) }}
               </span>
             </div>
           </div>
         </div>
 
-        <!-- Resumen final -->
-        <div class="border-t-2 border-dashed pt-4 mt-6 space-y-2">
-          <div class="flex justify-between">
-            <span class="font-semibold">Total Ingresos:</span>
-            <span class="font-mono text-success">{{
-              formatCurrency(receiptData.summary.totalCashIn)
-            }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="font-semibold">Total Egresos:</span>
-            <span class="font-mono text-error">{{
-              formatCurrency(receiptData.summary.totalCashOut)
-            }}</span>
-          </div>
-          <div class="flex justify-between text-lg font-bold pt-2 border-t">
-            <span>Saldo Neto:</span>
-            <span
-              class="font-mono"
-              :class="
-                receiptData.summary.netCash >= 0 ? 'text-success' : 'text-error'
-              "
-            >
-              {{ formatCurrency(receiptData.summary.netCash) }}
-            </span>
-          </div>
+        <div v-else-if="error" class="text-center py-8">
+          <p class="text-error">{{ error }}</p>
         </div>
       </div>
 
-      <div v-else-if="error" class="text-center py-8">
-        <p class="text-error">{{ error }}</p>
-      </div>
-
       <!-- Botones de acción -->
-      <div class="modal-action">
-        <button class="btn btn-ghost" @click="$emit('close')">Cerrar</button>
+      <div class="modal-action shrink-0 mt-4 flex-wrap gap-2 no-print">
+        <button type="button" class="btn btn-ghost min-h-11" @click="$emit('close')">
+          Cerrar
+        </button>
         <button
           v-if="receiptData"
-          class="btn btn-primary"
+          type="button"
+          class="btn btn-primary min-h-11 gap-2"
+          data-test="member-receipt-print-btn"
           @click="printReceipt"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5 mr-2"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
-            />
-          </svg>
-          Imprimir Recibo
+          <Printer class="w-5 h-5" aria-hidden="true" />
+          <span>Imprimir Recibo</span>
         </button>
       </div>
     </div>
-    <form method="dialog" class="modal-backdrop" @submit.prevent="$emit('close')">
+
+    <form method="dialog" class="modal-backdrop no-print" @submit.prevent="$emit('close')">
       <button aria-label="Cerrar modal" type="submit">cerrar</button>
     </form>
   </dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted, useId, type Component } from 'vue'
 import {
   UserPlus,
   Wallet,
@@ -175,6 +169,8 @@ import {
   StatsReport,
   Alarm,
   User,
+  Printer,
+  Xmark,
 } from 'iconoir-vue/regular'
 import {
   formatCurrency,
@@ -198,6 +194,7 @@ defineEmits<{
   close: []
 }>()
 
+const titleId = useId()
 const loading = ref(false)
 const error = ref<string | null>(null)
 const operations = ref<Operation[]>([])
@@ -205,13 +202,16 @@ const member = ref<Member | null>(null)
 const meeting = ref<Meeting | null>(null)
 
 const receiptModalId = 'member-receipt-modal'
+const PRINT_CONTAINER_ID = 'member-receipt-print-container'
+const PRINT_BODY_CLASS = 'printing-member-receipt'
+
+let activePrintCleanup: (() => void) | null = null
 
 const receiptData = computed(() => {
   if (!member.value || !meeting.value || operations.value.length === 0) {
     return null
   }
 
-  // Calcular totales
   const totalCashIn = operations.value.reduce((sum, op) => {
     const opCashIn =
       op.entries
@@ -267,8 +267,8 @@ const operationTotals = (operation: Operation) => {
   }
 }
 
-const getOperationIcon = (type: string) => {
-  const icons: Record<string, any> = {
+const getOperationIcon = (type: string): Component => {
+  const icons: Record<string, Component> = {
     MONTHLY_PAYMENT: UserPlus,
     LOAN_PAYMENT: Wallet,
     LOAN_DISBURSEMENT: HandCash,
@@ -304,15 +304,13 @@ const loadReceiptData = async () => {
   error.value = null
 
   try {
-    // 1. Obtener operaciones del socio en la reunión
     const operationsResponse = await operationsApi.getOperations({
       member_id: props.memberId,
       meeting_id: props.meetingId,
       limit: 1000,
       order_by: 'ASC',
     })
-    
-    // Obtener operaciones completas con entries si es necesario
+
     const opsWithEntries = await Promise.all(
       operationsResponse.data.map(async (op) => {
         if (!op.entries || op.entries.length === 0) {
@@ -325,10 +323,9 @@ const loadReceiptData = async () => {
         return op
       })
     )
-    
+
     operations.value = opsWithEntries
 
-    // 2. Obtener datos del miembro
     if (props.memberName) {
       member.value = {
         id: props.memberId,
@@ -342,7 +339,6 @@ const loadReceiptData = async () => {
       member.value = await membersApi.getMemberById(props.memberId)
     }
 
-    // 3. Obtener datos de la reunión
     meeting.value = await meetingsApi.getMeetingById(props.meetingId)
   } catch (e) {
     error.value =
@@ -355,7 +351,51 @@ const loadReceiptData = async () => {
   }
 }
 
+/**
+ * Prints the member receipt inside an isolated body-level container so global
+ * active-meeting print rules (Step1Collection.print.css) cannot hide `.modal`.
+ */
 const printReceipt = () => {
+  const sourceEl = document.getElementById(receiptModalId)
+  if (!sourceEl) {
+    window.print()
+    return
+  }
+
+  activePrintCleanup?.()
+
+  const existing = document.getElementById(PRINT_CONTAINER_ID)
+  if (existing) {
+    existing.remove()
+  }
+
+  const printContainer = document.createElement('div')
+  printContainer.id = PRINT_CONTAINER_ID
+  printContainer.setAttribute('data-member-receipt-print', 'true')
+  const clone = sourceEl.cloneNode(true) as HTMLElement
+  clone.id = 'member-receipt-print-clone'
+  printContainer.appendChild(clone)
+
+  document.body.appendChild(printContainer)
+  document.body.classList.add(PRINT_BODY_CLASS)
+
+  let cleaned = false
+  const fallbackTimer = window.setTimeout(() => cleanup(), 5000)
+
+  const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    window.clearTimeout(fallbackTimer)
+    window.removeEventListener('afterprint', cleanup)
+    document.body.classList.remove(PRINT_BODY_CLASS)
+    printContainer.remove()
+    if (activePrintCleanup === cleanup) {
+      activePrintCleanup = null
+    }
+  }
+
+  activePrintCleanup = cleanup
+  window.addEventListener('afterprint', cleanup, { once: true })
   window.print()
 }
 
@@ -368,18 +408,45 @@ watch(
   },
   { immediate: true }
 )
+
+onUnmounted(() => {
+  activePrintCleanup?.()
+})
 </script>
 
-<style scoped>
+<style>
+/* Hide isolated print container on screen */
+#member-receipt-print-container {
+  display: none;
+}
+
 @media print {
-  .modal-action,
-  .btn {
+  /* Triple-ID specificity overrides Step1Collection.print.css global :not() rules */
+  html body.printing-member-receipt > *:not(#member-receipt-print-container) {
     display: none !important;
+    visibility: hidden !important;
   }
-  .modal-box {
-    max-height: none;
-    overflow: visible;
+
+  html
+    body.printing-member-receipt
+    > #member-receipt-print-container#member-receipt-print-container#member-receipt-print-container {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    padding: 16px 24px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  html body.printing-member-receipt > #member-receipt-print-container * {
+    visibility: visible !important;
+  }
+
+  html body.printing-member-receipt > #member-receipt-print-container .no-print {
+    display: none !important;
   }
 }
 </style>
-

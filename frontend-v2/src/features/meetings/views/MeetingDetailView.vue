@@ -1,34 +1,45 @@
 <template>
-  <div class="meeting-detail-view space-y-6">
+  <div class="meeting-detail-view space-y-4 sm:space-y-6 w-full max-w-full min-w-0">
     <LoadingSpinner :loading="loading || summaryLoading" />
     <ErrorMessage :error="error || summaryError" />
 
-    <div v-if="meeting && !loading">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div v-if="meeting && !loading" class="space-y-4 sm:space-y-6 min-w-0">
+      <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 sm:gap-4 min-w-0">
         <MeetingHeader
+          class="flex-1 min-w-0"
           :meeting="meeting"
           :meeting-number="summaryComposable.meetingNumber.value || 0"
         />
-        <div class="flex gap-2 self-start md:self-center">
-          <button @click="handleExport" class="btn btn-outline gap-2">
-            <Download class="w-5 h-5" />
-            Exportar
+        <div class="flex items-center gap-2 w-full md:w-auto md:shrink-0">
+          <button
+            type="button"
+            class="btn btn-ghost sm:btn-outline btn-sm sm:btn-md min-h-11 w-full sm:w-auto gap-2 text-on-surface-variant sm:text-on-surface"
+            data-test="meeting-export-btn"
+            @click="handleExport"
+          >
+            <Download class="w-5 h-5" aria-hidden="true" />
+            <span>Exportar CSV</span>
           </button>
         </div>
       </div>
-      <!-- Tabs de Navegación -->
+
+      <!-- 7 Tabs Scrolleables en 1 fila -->
       <MeetingTabs
         :active-tab="activeTab"
         @tab-change="activeTab = $event"
       />
 
       <!-- Contenido de las Tabs -->
-      <div v-if="activeTab === 'summary' && !summaryLoading">
+      <div
+        v-if="activeTab === 'summary' && !summaryLoading"
+        role="tabpanel"
+        class="space-y-4 sm:space-y-6 min-w-0"
+      >
         <!-- Cards de Resumen -->
         <SummaryCards v-if="summaryComposable.summary.value" :summary="summaryComposable.summary.value" />
 
         <!-- Dos Columnas: Recaudos y Desembolsos -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
           <CollectionsPanel
             v-if="summaryComposable.summary.value"
             :summary="summaryComposable.summary.value"
@@ -40,7 +51,7 @@
         </div>
 
         <!-- Grid de Métricas -->
-        <div v-if="summaryComposable.summary.value" class="mb-6">
+        <div v-if="summaryComposable.summary.value" class="min-w-0">
           <MetricsGrid :summary="summaryComposable.summary.value" />
         </div>
 
@@ -171,7 +182,7 @@ async function handleExport() {
   if (activeTab.value === 'summary') {
     const s = summaryComposable.summary.value
     if (!s) return
-    
+
     const exportData = [
       { Concepto: 'Total Recaudado', Valor: s.totalCollected },
       { Concepto: 'Total Desembolsado', Valor: s.totalDisbursed },
@@ -182,9 +193,9 @@ async function handleExport() {
       { Concepto: 'Intereses', Valor: s.collections.interestCollected },
       { Concepto: 'Multas', Valor: s.collections.feesCollected },
       { Concepto: 'Nuevos Préstamos', Valor: s.disbursements.newLoans.amount },
-      { Concepto: 'Liquidaciones', Valor: s.disbursements.stockLiquidations.amount }
+      { Concepto: 'Liquidaciones', Valor: s.disbursements.stockLiquidations.amount },
     ]
-    
+
     const { exportToCSV } = await import('@/shared/utils/export')
     const { formatDate } = await import('@/shared/utils/formatters')
     exportToCSV(exportData, `resumen-reunion-${meeting.value?.id.substring(0, 8)}-${formatDate(new Date())}`)
@@ -205,19 +216,17 @@ async function handleExport() {
 
 onMounted(async () => {
   const meetingId = route.params.id as string
-  
-  // Cargar datos de la reunión
+
   loading.value = true
   try {
     const [meetingData] = await Promise.all([
       meetingsApi.getMeetingById(meetingId, {
         include_summary: true,
       }),
-      membersStore.fetchMembers()
+      membersStore.fetchMembers(),
     ])
     meeting.value = meetingData
 
-    // Cargar resumen detallado desde operaciones
     await summaryComposable.loadSummary(meetingId)
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Error al cargar reunión'
@@ -227,14 +236,7 @@ onMounted(async () => {
   }
 })
 
-// Exponer función para abrir modal desde componentes hijos si es necesario
 defineExpose({
   openReceiptModal,
 })
 </script>
-
-<style scoped>
-.meeting-detail-view {
-  padding: 2rem;
-}
-</style>

@@ -1,9 +1,9 @@
 <template>
-  <div class="card bg-base-100 shadow-lg">
-    <div class="card-body">
-      <h2 class="card-title text-xl mb-4">Recaudos</h2>
+  <div class="card bg-base-100 shadow-lg min-w-0">
+    <div class="card-body p-4 sm:p-6 min-w-0">
+      <h2 class="card-title text-lg sm:text-xl mb-3 sm:mb-4">Recaudos</h2>
 
-      <div class="space-y-3">
+      <div class="space-y-3 min-w-0">
         <!-- Aportes de socios -->
         <div class="flex items-center justify-between py-2 border-b border-base-300">
           <div class="flex items-center gap-3 flex-1">
