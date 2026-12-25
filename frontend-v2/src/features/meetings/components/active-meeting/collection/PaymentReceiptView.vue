@@ -3,31 +3,32 @@
     :id="receiptId"
     class="bg-base-100 p-3 md:p-4 rounded-xl shadow-md font-sans print-container"
   >
-    <div class="flex justify-between items-start mb-2 md:mb-3 no-print">
-      <div class="flex-1 text-center">
+    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3 no-print">
+      <div class="flex-1 sm:text-left text-center min-w-0">
         <h2 class="text-sm md:text-base font-bold">{{ title }}</h2>
         <p class="text-xs font-semibold text-base-content/80 wrap-break-word mt-0.5">
           {{ memberName }}
         </p>
       </div>
-      <div class="flex items-center gap-2 ml-4 no-print">
+      <div class="flex flex-wrap items-center justify-center sm:justify-end gap-2 no-print">
         <button
           v-if="canUndo"
           type="button"
           @click="$emit('undo-all')"
-          class="btn btn-outline btn-error btn-xs rounded font-semibold"
+          class="btn btn-outline btn-error btn-sm min-h-11 rounded-lg font-semibold"
           title="Anular cobro de este socio"
         >
           Anular Cobro
         </button>
         <button
+          type="button"
           @click="$emit('open-print-modal')"
-          class="btn btn-outline btn-secondary btn-xs rounded font-semibold"
+          class="btn btn-outline btn-secondary btn-sm min-h-11 rounded-lg font-semibold"
           title="Vista previa e imprimir recibo"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            class="h-3.5 w-3.5 mr-1"
+            class="h-4 w-4 mr-1"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"

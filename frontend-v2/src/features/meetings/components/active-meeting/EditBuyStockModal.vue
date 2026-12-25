@@ -1,16 +1,16 @@
 <template>
-  <dialog v-if="visible" class="modal" :class="{ 'modal-open': visible }">
-    <div class="modal-box relative overflow-visible">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
-      <h3 class="font-bold text-2xl mb-2 text-center">{{ isEditing ? 'Editar compra de acción' : 'Agregar compra de acción' }}</h3>
-      <p class="mb-6 text-base-content/70 text-center">
+  <dialog v-if="visible" class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': visible }">
+    <div class="modal-box w-full sm:w-11/12 max-h-[90dvh] overflow-y-auto overscroll-contain relative">
+      <button type="button" class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
+      <h3 class="font-bold text-xl sm:text-2xl mb-2 text-center pr-10">{{ isEditing ? 'Editar compra de acción' : 'Agregar compra de acción' }}</h3>
+      <p class="mb-6 text-sm sm:text-base text-base-content/70 text-center">
         {{ isEditing ? 'Modifica los datos de la compra de acción seleccionada.' : 'Completa los datos para registrar una nueva compra de acción.' }}
       </p>
       <form @submit.prevent="handleSave" class="space-y-4">
         <!-- Socio (Solo lectura) -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Socio</span>
+            <span class="label-text text-base sm:text-lg">Socio</span>
           </label>
           <input :value="memberName" type="text" class="input input-bordered input-lg w-full" disabled />
         </div>
@@ -18,7 +18,7 @@
         <!-- Tipo de acción -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Tipo de acción</span>
+            <span class="label-text text-base sm:text-lg">Tipo de acción</span>
           </label>
           <select v-model="form.stockId" class="select select-bordered select-lg w-full" required>
             <option disabled value="">Selecciona tipo de acción</option>
@@ -30,27 +30,27 @@
         <!-- Cantidad -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Cantidad</span>
+            <span class="label-text text-base sm:text-lg">Cantidad</span>
           </label>
           <input v-model.number="form.quantity" type="number" min="1" step="any" class="input input-bordered input-lg w-full font-mono text-right" required />
         </div>
         <!-- Método de pago -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Método de pago</span>
+            <span class="label-text text-base sm:text-lg">Método de pago</span>
           </label>
           <select v-model="form.paymentMethod" class="select select-bordered select-lg w-full">
             <option value="cash">Efectivo</option>
             <option value="mixed">Mixto</option>
           </select>
           <div v-if="form.paymentMethod === 'mixed'" class="flex gap-2 mt-2">
-            <input 
+            <input
               :value="cashAmountDisplay"
               @input="onCashAmountInput"
               @blur="onCashAmountBlur"
-              type="text" 
-              class="input input-bordered input-lg w-1/2 font-mono text-right" 
-              placeholder="Efectivo" 
+              type="text"
+              class="input input-bordered input-lg w-full sm:w-1/2 font-mono text-right"
+              placeholder="Efectivo"
             />
           </div>
           <div v-if="form.paymentMethod === 'mixed'" class="mt-2 text-warning text-sm flex items-center gap-1">
@@ -61,25 +61,25 @@
         <div v-if="errorMsg" class="alert alert-error mt-2">{{ errorMsg }}</div>
         <!-- Resumen dinámico de la compra -->
         <div v-if="form.stockId && form.quantity > 0" class="mt-4 p-4 bg-base-200 rounded-lg space-y-2 text-base-content/90">
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span class="font-semibold">Total a pagar:</span>
-            <span class="font-mono text-lg"><CopyOnDblClickNumber :value="totalAmount" /></span>
+            <span class="font-mono text-lg tabular-nums"><CopyOnDblClickNumber :value="totalAmount" /></span>
           </div>
           <div v-if="form.paymentMethod === 'mixed'">
-            <div class="flex justify-between">
+            <div class="flex justify-between gap-2">
               <span>Efectivo:</span>
-              <span class="font-mono"><CopyOnDblClickNumber :value="form.cashAmount || 0" /></span>
+              <span class="font-mono tabular-nums"><CopyOnDblClickNumber :value="form.cashAmount || 0" /></span>
             </div>
-            <div class="flex justify-between">
+            <div class="flex justify-between gap-2">
               <span>Financiado:</span>
-              <span class="font-mono"><CopyOnDblClickNumber :value="totalAmount - (form.cashAmount || 0)" /></span>
+              <span class="font-mono tabular-nums"><CopyOnDblClickNumber :value="totalAmount - (form.cashAmount || 0)" /></span>
             </div>
           </div>
         </div>
         <!-- Acciones -->
-        <div class="modal-action flex justify-end gap-2 text-xs">
-          <button type="button" class="btn btn-ghost" @click="$emit('cancel')">Cancelar</button>
-          <button type="submit" class="btn btn-primary" :disabled="!canSave">
+        <div class="modal-action flex flex-wrap justify-end gap-2 text-xs">
+          <button type="button" class="btn btn-ghost min-h-11" @click="$emit('cancel')">Cancelar</button>
+          <button type="submit" class="btn btn-primary min-h-11" :disabled="!canSave">
             {{ isEditing ? 'Guardar Cambios' : 'Agregar' }}
           </button>
         </div>

@@ -141,6 +141,14 @@ describe('Step2Revaluation.vue', () => {
     await confirmBtn!.trigger('click')
     await flushPromises()
 
+    // Should open explicit confirmation modal without calling API yet
+    expect(meetingsApi.confirmRevaluation).not.toHaveBeenCalled()
+    const modalConfirmBtn = wrapper.find('[data-test="revaluation-confirm-btn"]')
+    expect(modalConfirmBtn.exists()).toBe(true)
+
+    await modalConfirmBtn.trigger('click')
+    await flushPromises()
+
     expect(meetingsApi.confirmRevaluation).toHaveBeenCalledWith('meeting-1')
     expect(store.revaluationExecuted).toBe(true)
     expect(wrapper.text()).toContain('Snapshot Ejecutado')

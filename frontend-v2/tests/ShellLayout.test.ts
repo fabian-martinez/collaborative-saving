@@ -122,11 +122,12 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
     expect(main.classes()).toContain('sm:p-4')
     expect(main.classes()).toContain('lg:p-6')
 
-    // Active meeting route switches main to p-0 overflow-hidden
+    // Active meeting route switches main to p-0 with responsive scroll on <lg and overflow-hidden on lg+
     await router.push('/meetings/active')
     await flushPromises()
     expect(wrapper.find('main').classes()).toContain('p-0')
-    expect(wrapper.find('main').classes()).toContain('overflow-hidden')
+    expect(wrapper.find('main').classes()).toContain('overflow-y-auto')
+    expect(wrapper.find('main').classes()).toContain('lg:overflow-hidden')
 
     // Login route renders standalone wrapper without sidebar/header
     await router.push('/login')

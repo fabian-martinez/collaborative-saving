@@ -1,8 +1,8 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': show }">
-    <div class="modal-box max-w-lg">
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': show }">
+    <div class="modal-box w-full sm:w-11/12 max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain">
       <h3 class="font-bold text-lg mb-4">{{ prevLoan && prevLoan.loanInfo ? 'Editar Desembolso de Préstamo' : 'Registrar Préstamo' }} para {{ member?.name }}</h3>
-      
+
       <!-- Información del préstamo cuando se está editando -->
       <div v-if="prevLoan && prevLoan.loanInfo" class="alert alert-info mb-4">
         <div class="text-sm">
@@ -20,7 +20,7 @@
           </div>
         </div>
       </div>
-      
+
       <form @submit.prevent="onSubmit">
         <div class="mb-4">
           <label class="block font-semibold mb-1">Tipo de Préstamo</label>
@@ -33,30 +33,30 @@
         </div>
         <div class="mb-4">
           <label class="block font-semibold mb-1">Valor Aprobado</label>
-          <input 
-            type="text" 
+          <input
+            type="text"
             :value="approvedDisplay"
             @input="onApprovedInput"
             @blur="onApprovedBlur"
-            class="input input-bordered w-full font-mono text-right" 
+            class="input input-bordered w-full font-mono text-right"
           />
         </div>
-        
+
         <div class="mb-4">
           <label class="label cursor-pointer justify-start gap-3">
             <input type="checkbox" v-model="autoMatchAmount" class="checkbox checkbox-primary" />
             <span class="label-text">Igualar valor entregado al valor aprobado</span>
           </label>
         </div>
-        
+
         <div class="mb-4">
           <label class="block font-semibold mb-1">Valor Entregado</label>
-          <input 
-            type="text" 
+          <input
+            type="text"
             :value="deliveredDisplay"
             @input="onDeliveredInput"
             @blur="onDeliveredBlur"
-            class="input input-bordered w-full font-mono text-right" 
+            class="input input-bordered w-full font-mono text-right"
             :disabled="autoMatchAmount"
           />
         </div>
@@ -71,9 +71,9 @@
         <div v-if="formError" class="alert alert-error my-2">
           <span>{{ formError }}</span>
         </div>
-        <div class="modal-action flex justify-between items-center">
-          <button class="btn btn-outline" type="button" @click="$emit('cancel')">Cancelar</button>
-          <button class="btn btn-primary" type="submit">Registrar Préstamo</button>
+        <div class="modal-action flex flex-wrap justify-between items-center gap-2">
+          <button class="btn btn-outline min-h-11" type="button" @click="$emit('cancel')">Cancelar</button>
+          <button class="btn btn-primary min-h-11" type="submit">Registrar Préstamo</button>
         </div>
       </form>
     </div>

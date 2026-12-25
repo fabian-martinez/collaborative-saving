@@ -1,15 +1,15 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': visible }">
-    <div class="modal-box">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="closeModal" aria-label="Cerrar modal">✕</button>
-      <h3 class="font-bold text-2xl mb-2 text-error">Registrar Novedad</h3>
-      <p class="mb-6 text-base-content/70">Este valor se restará del total recaudado.</p>
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': visible }">
+    <div class="modal-box w-full sm:w-11/12 max-h-[90dvh] overflow-y-auto overscroll-contain relative">
+      <button type="button" class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2" @click="closeModal" aria-label="Cerrar modal">✕</button>
+      <h3 class="font-bold text-xl sm:text-2xl mb-2 text-error pr-10">Registrar Novedad</h3>
+      <p class="mb-6 text-sm sm:text-base text-base-content/70">Este valor se restará del total recaudado.</p>
 
       <form @submit.prevent="onSave" class="space-y-4">
         <!-- Amount -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Monto</span>
+            <span class="label-text text-base sm:text-lg">Monto</span>
           </label>
           <div class="relative">
             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-error text-lg font-bold">-</span>
@@ -27,11 +27,11 @@
         <!-- Comment -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Comentario</span>
+            <span class="label-text text-base sm:text-lg">Comentario</span>
           </label>
-          <textarea 
-            v-model="comment" 
-            class="textarea textarea-bordered w-full" 
+          <textarea
+            v-model="comment"
+            class="textarea textarea-bordered w-full"
             placeholder="Ingrese un comentario sobre la novedad"
             required
           ></textarea>
@@ -40,7 +40,7 @@
         <!-- Affected Payment -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">¿Afecta algún pago específico? (Opcional)</span>
+            <span class="label-text text-base sm:text-lg">¿Afecta algún pago específico? (Opcional)</span>
           </label>
           <select
             v-model="selectedDueIndex"
@@ -60,9 +60,9 @@
           </label>
         </div>
 
-        <div class="modal-action">
-          <button type="button" class="btn btn-ghost" @click="closeModal">Cancelar</button>
-          <button type="submit" class="btn btn-error" :disabled="!isFormValid">
+        <div class="modal-action flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn btn-ghost min-h-11" @click="closeModal">Cancelar</button>
+          <button type="submit" class="btn btn-error min-h-11" :disabled="!isFormValid">
             Guardar
           </button>
         </div>

@@ -1,10 +1,15 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': show }">
-    <div class="modal-box max-w-lg">
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': show }">
+    <div class="modal-box w-full sm:w-11/12 max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain">
       <h3 class="font-bold text-lg mb-4">Retiro de Acciones para {{ member?.name }}</h3>
       <div v-if="(memberStocks?.length || 0) > 0">
-        <div class="mb-4">
-          <table class="table w-full">
+        <div
+          class="mb-4 overflow-x-auto border border-base-200 rounded-lg"
+          role="region"
+          tabindex="0"
+          aria-label="Acciones disponibles para retiro"
+        >
+          <table class="table w-full text-xs sm:text-sm">
             <thead>
               <tr>
                 <th>Tipo</th>
@@ -16,16 +21,16 @@
             <tbody>
               <tr v-for="(stock, idx) in memberStocks || []" :key="`${stock.stockId}-${idx}`">
                 <td>{{ stock.stockType }}</td>
-                <td>{{ stock.quantity }}</td>
-                <td>{{ formatCurrency(stock.currentValue) }}</td>
+                <td class="tabular-nums">{{ stock.quantity }}</td>
+                <td class="tabular-nums whitespace-nowrap">{{ formatCurrency(stock.currentValue) }}</td>
                 <td>
-                  <input type="number" min="0" :max="stock.quantity" v-model.number="withdrawals[idx].quantity" class="input input-bordered input-sm w-20" step="any" />
+                  <input type="number" min="0" :max="stock.quantity" v-model.number="withdrawals[idx].quantity" class="input input-bordered input-sm min-h-11 w-20" step="any" />
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-        
+
         <div class="mb-4" v-if="withdrawalSummary.length > 0">
           <label class="block font-semibold mb-2">Resumen de retiro:</label>
           <div class="bg-base-200 p-3 rounded">
@@ -36,45 +41,45 @@
             </ul>
           </div>
         </div>
-        
+
         <div class="mb-4">
           <label class="block font-semibold mb-1">Valor estimado de retiro</label>
           <input type="text" :value="formatCurrency(estimatedTotal)" class="input input-bordered w-full" disabled />
         </div>
-        
+
         <div class="mb-4">
           <label class="label cursor-pointer justify-start gap-3">
             <input type="checkbox" v-model="autoMatchAmount" class="checkbox checkbox-primary" />
             <span class="label-text">Igualar monto entregado al valor estimado</span>
           </label>
         </div>
-        
+
         <div class="mb-4">
           <label class="block font-semibold mb-1">Monto entregado</label>
-          <input 
-            type="text" 
+          <input
+            type="text"
             :value="deliveredAmountDisplay"
             @input="onDeliveredAmountInput"
             @blur="onDeliveredAmountBlur"
-            class="input input-bordered w-full font-mono text-right" 
-            :disabled="autoMatchAmount" 
+            class="input input-bordered w-full font-mono text-right"
+            :disabled="autoMatchAmount"
           />
         </div>
-        
+
         <div class="mb-4">
           <label class="block font-semibold mb-1">Pendiente por entregar</label>
           <input type="text" :value="formatCurrency(estimatedTotal - deliveredAmount)" class="input input-bordered w-full" disabled />
         </div>
-        
-        <div class="modal-action flex justify-between items-center">
-          <button class="btn btn-outline" type="button" @click="$emit('cancel')">Cancelar</button>
-          <button class="btn btn-primary" type="button" @click="saveWithdrawal">Guardar Retiro</button>
+
+        <div class="modal-action flex flex-wrap justify-between items-center gap-2">
+          <button class="btn btn-outline min-h-11" type="button" @click="$emit('cancel')">Cancelar</button>
+          <button class="btn btn-primary min-h-11" type="button" @click="saveWithdrawal">Guardar Retiro</button>
         </div>
       </div>
       <div v-else class="text-base-content/60 italic mb-4">
         No hay acciones registradas para este socio.
         <div class="modal-action">
-          <button class="btn btn-outline" type="button" @click="$emit('cancel')">Cerrar</button>
+          <button class="btn btn-outline min-h-11" type="button" @click="$emit('cancel')">Cerrar</button>
         </div>
       </div>
     </div>

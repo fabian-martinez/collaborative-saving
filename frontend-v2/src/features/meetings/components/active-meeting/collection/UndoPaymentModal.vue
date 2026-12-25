@@ -3,18 +3,19 @@
   All rights reserved.
 -->
 <template>
-  <dialog class="modal" :class="{ 'modal-open': visible }">
-    <div class="modal-box max-w-md">
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': visible }">
+    <div class="modal-box w-full sm:w-11/12 max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
       <div class="flex items-start justify-between gap-3 mb-3">
-        <div>
+        <div class="min-w-0">
           <h3 class="font-bold text-lg text-error">Anular Cobro (Paso 1)</h3>
-          <p class="text-xs text-base-content/70 mt-0.5">
+          <p class="text-xs text-base-content/70 mt-0.5 truncate">
             Socio: <span class="font-semibold text-base-content">{{ memberName }}</span>
           </p>
         </div>
         <button
           type="button"
-          class="btn btn-sm btn-circle btn-ghost"
+          class="btn btn-circle btn-ghost min-h-11 min-w-11 shrink-0"
+          aria-label="Cerrar modal"
           :disabled="isSubmitting"
           @click="$emit('close')"
         >
@@ -23,13 +24,13 @@
       </div>
 
       <div class="bg-base-200/70 rounded-lg p-3 text-xs space-y-1 mb-4">
-        <div class="flex justify-between">
+        <div class="flex justify-between gap-2">
           <span class="text-base-content/70">Operaciones a anular:</span>
-          <span class="font-semibold">{{ operationCount }}</span>
+          <span class="font-semibold tabular-nums">{{ operationCount }}</span>
         </div>
-        <div class="flex justify-between">
+        <div class="flex justify-between gap-2">
           <span class="text-base-content/70">Total del cobro:</span>
-          <span class="font-bold text-emerald-600">{{ formatCurrency(totalAmount) }}</span>
+          <span class="font-bold text-emerald-600 tabular-nums">{{ formatCurrency(totalAmount) }}</span>
         </div>
       </div>
 
@@ -62,10 +63,10 @@
         </p>
       </div>
 
-      <div class="modal-action">
+      <div class="modal-action flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          class="btn btn-ghost btn-sm"
+          class="btn btn-ghost btn-sm min-h-11"
           :disabled="isSubmitting"
           @click="$emit('close')"
         >
@@ -73,7 +74,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-error btn-sm"
+          class="btn btn-error btn-sm min-h-11"
           :disabled="!canConfirm || isSubmitting"
           @click="handleConfirm"
         >
