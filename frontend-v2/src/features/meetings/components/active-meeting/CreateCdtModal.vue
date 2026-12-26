@@ -1,22 +1,22 @@
 <template>
-  <dialog v-if="visible" class="modal" :class="{ 'modal-open': visible }">
-    <div class="modal-box relative overflow-visible">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
-      <h3 class="font-bold text-2xl mb-2 text-center">Crear CDT</h3>
-      <p class="mb-6 text-base-content/70 text-center">
+  <dialog v-if="visible" class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': visible }">
+    <div class="modal-box w-full sm:w-11/12 max-h-[90dvh] overflow-y-auto overscroll-contain relative">
+      <button type="button" class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
+      <h3 class="font-bold text-xl sm:text-2xl mb-2 text-center pr-10">Crear CDT</h3>
+      <p class="mb-6 text-sm sm:text-base text-base-content/70 text-center">
         Selecciona el socio, ingresa el monto del CDT y el plazo en meses.
       </p>
       <form @submit.prevent="handleSave" class="space-y-4">
         <!-- Socio (Solo lectura) -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Socio</span>
+            <span class="label-text text-base sm:text-lg">Socio</span>
           </label>
-          <input 
-            :value="memberName" 
-            type="text" 
-            class="input input-bordered input-lg w-full" 
-            disabled 
+          <input
+            :value="memberName"
+            type="text"
+            class="input input-bordered input-lg w-full"
+            disabled
             required
           />
         </div>
@@ -24,22 +24,22 @@
         <!-- Monto -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Monto</span>
+            <span class="label-text text-base sm:text-lg">Monto</span>
           </label>
-          <input 
+          <input
             :value="amountDisplay"
             @input="onAmountInput"
             @blur="onAmountBlur"
-            type="text" 
-            class="input input-bordered input-lg w-full font-mono text-right" 
-            placeholder="Monto a invertir" 
+            type="text"
+            class="input input-bordered input-lg w-full font-mono text-right"
+            placeholder="Monto a invertir"
             required
           />
         </div>
         <!-- Plazo -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Plazo (meses)</span>
+            <span class="label-text text-base sm:text-lg">Plazo (meses)</span>
           </label>
           <input v-model.number="form.termMonths" type="number" min="1" max="60" step="1" class="input input-bordered input-lg w-full font-mono text-right" required />
           <label class="label">
@@ -49,9 +49,9 @@
         <!-- Feedback de error -->
         <div v-if="errorMsg" class="alert alert-error mt-2">{{ errorMsg }}</div>
         <!-- Acciones -->
-        <div class="modal-action flex justify-end gap-2 mt-6">
-          <button type="button" class="btn btn-ghost" @click="$emit('cancel')">Cancelar</button>
-          <button type="submit" class="btn btn-primary" :disabled="!canSave">
+        <div class="modal-action flex flex-wrap justify-end gap-2 mt-6">
+          <button type="button" class="btn btn-ghost min-h-11" @click="$emit('cancel')">Cancelar</button>
+          <button type="submit" class="btn btn-primary min-h-11" :disabled="!canSave">
             Crear
           </button>
         </div>

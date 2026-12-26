@@ -16,7 +16,7 @@
         class="flex-1 min-h-0 min-w-0 scroll-pt-4"
         :class="{
           'p-3 sm:p-4 lg:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto': route.name !== 'active-meeting',
-          'p-0 overflow-hidden flex flex-col': route.name === 'active-meeting'
+          'p-0 overflow-y-auto lg:overflow-hidden flex flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-0': route.name === 'active-meeting'
         }"
       >
         <router-view />

@@ -1,14 +1,15 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': isOpen }">
-    <div class="modal-box max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': isOpen }">
+    <div class="modal-box max-w-4xl w-full sm:w-11/12 max-h-[90dvh] overflow-y-auto overscroll-contain relative">
       <button
-        class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+        type="button"
+        class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2"
         @click="$emit('close')"
         aria-label="Cerrar modal"
       >
         ✕
       </button>
-      <h3 class="font-bold text-xl mb-4">Vista Previa del Recibo</h3>
+      <h3 class="font-bold text-xl mb-4 pr-10">Vista Previa del Recibo</h3>
       <div
         v-if="memberName && viewedOperations"
         :id="modalId"
@@ -29,19 +30,19 @@
             class="mt-6 md:mt-8 pt-4 border-t-2 border-dashed border-base-300/50 print-total"
           >
             <div
-              class="flex items-baseline justify-between text-lg md:text-xl lg:text-2xl font-bold gap-2"
+              class="flex flex-wrap items-baseline justify-between text-lg md:text-xl lg:text-2xl font-bold gap-2"
             >
               <span class="shrink-0">{{ totalLabel }}</span>
               <div
                 class="hidden md:block print-show grow border-b-2 border-dotted border-base-300/70 mx-2 md:mx-4"
               ></div>
               <span
-                class="shrink-0 text-primary font-mono text-base md:text-xl lg:text-2xl whitespace-nowrap no-print"
+                class="shrink-0 text-primary font-mono text-base md:text-xl lg:text-2xl whitespace-nowrap tabular-nums no-print"
               >
                 <CopyOnDblClickNumber :value="viewedTotal" />
               </span>
               <span
-                class="shrink-0 text-primary font-mono text-base md:text-xl lg:text-2xl whitespace-nowrap print-only"
+                class="shrink-0 text-primary font-mono text-base md:text-xl lg:text-2xl whitespace-nowrap tabular-nums print-only"
               >
                 {{ formatCurrency(viewedTotal) }}
               </span>
@@ -49,15 +50,16 @@
           </div>
         </div>
       </div>
-      <div class="modal-action">
-        <button class="btn btn-ghost" @click="$emit('close')">Cerrar</button>
-        <button class="btn btn-primary" @click="$emit('print')">
+      <div class="modal-action flex flex-wrap justify-end gap-2">
+        <button type="button" class="btn btn-ghost min-h-11" @click="$emit('close')">Cerrar</button>
+        <button type="button" class="btn btn-primary min-h-11" @click="$emit('print')">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             class="h-5 w-5 mr-2"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
+            aria-hidden="true"
           >
             <path
               stroke-linecap="round"

@@ -1,15 +1,15 @@
 <template>
-  <dialog class="modal" :class="{ 'modal-open': show }">
-    <div class="modal-box">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
-      <h3 class="font-bold text-2xl mb-2">{{ title }}</h3>
-      <p class="mb-6 text-base-content/70">{{ subtitle }}</p>
+  <dialog class="modal modal-bottom sm:modal-middle" :class="{ 'modal-open': show }">
+    <div class="modal-box w-full sm:w-11/12 max-h-[90dvh] overflow-y-auto overscroll-contain relative">
+      <button type="button" class="btn btn-circle btn-ghost min-h-11 min-w-11 absolute right-2 top-2" @click="$emit('cancel')" aria-label="Cerrar modal">✕</button>
+      <h3 class="font-bold text-xl sm:text-2xl mb-2 pr-10">{{ title }}</h3>
+      <p class="mb-6 text-sm sm:text-base text-base-content/70">{{ subtitle }}</p>
 
       <div class="space-y-4">
         <!-- Description -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Descripción</span>
+            <span class="label-text text-base sm:text-lg">Descripción</span>
           </label>
           <input type="text" v-model="editableDescription" class="input input-bordered input-lg w-full" placeholder="Ej: Pago de servicios" />
         </div>
@@ -17,27 +17,27 @@
         <!-- Amount -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text text-lg">Monto</span>
+            <span class="label-text text-base sm:text-lg">Monto</span>
           </label>
-          <input 
-            type="text" 
+          <input
+            type="text"
             :value="amountDisplay"
             @input="onAmountInput"
             @blur="onAmountBlur"
-            class="input input-bordered input-lg w-full font-mono text-right" 
+            class="input input-bordered input-lg w-full font-mono text-right"
           />
         </div>
       </div>
-      
-      <div class="modal-action">
-        <button class="btn btn-ghost" @click="$emit('cancel')">Cancelar</button>
-        <button class="btn btn-primary" @click="saveChanges" :disabled="!isFormValid">
+
+      <div class="modal-action flex flex-wrap justify-end gap-2">
+        <button type="button" class="btn btn-ghost min-h-11" @click="$emit('cancel')">Cancelar</button>
+        <button type="button" class="btn btn-primary min-h-11" @click="saveChanges" :disabled="!isFormValid">
           Confirmar
         </button>
       </div>
     </div>
     <form method="dialog" class="modal-backdrop">
-        <button aria-label="Cerrar modal" @click="$emit('cancel')">close</button>
+      <button aria-label="Cerrar modal" @click="$emit('cancel')">close</button>
     </form>
   </dialog>
 </template>

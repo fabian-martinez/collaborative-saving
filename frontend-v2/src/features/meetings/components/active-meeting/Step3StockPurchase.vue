@@ -1,53 +1,60 @@
 <template>
-  <div class="h-full flex flex-col min-h-0 overflow-hidden">
+  <div class="lg:h-full flex flex-col min-h-0 lg:overflow-hidden min-w-0">
     <div v-if="loading" class="flex justify-center items-center py-12 flex-1">
       <span class="loading loading-spinner loading-lg text-teal-700"></span>
     </div>
 
-    <div v-if="error && !loading" class="alert alert-error mb-4 shadow-sm flex-shrink-0">
-      <WarningTriangle class="shrink-0 h-6 w-6" />
+    <div v-if="error && !loading" class="alert alert-error mb-4 shadow-sm shrink-0">
+      <WarningTriangle class="shrink-0 h-6 w-6" aria-hidden="true" />
       <span>{{ error }}</span>
     </div>
 
-    <div v-if="!loading && !error" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
+    <div
+      v-if="!loading && !error"
+      class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-stretch flex-1 min-h-0 lg:overflow-hidden min-w-0"
+    >
       <!-- Panel Izquierdo (Workspace Principal) - 8 Columnas -->
-      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 overflow-hidden">
+      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 lg:overflow-hidden min-w-0">
         <!-- Caso 1: Detalle de operación seleccionada -->
-        <div v-if="selectedOperation" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <div>
-              <h2 class="text-xl font-bold">Detalle de Operación</h2>
-              <p class="text-xs text-base-content/60">
+        <div v-if="selectedOperation" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <div class="min-w-0">
+              <h2 class="text-lg sm:text-xl font-bold">Detalle de Operación</h2>
+              <p class="text-xs text-base-content/60 truncate">
                 {{ getMemberName(selectedOperation.member_id) }} - {{ formatDate(selectedOperation.date) }}
               </p>
             </div>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="selectedOperation = null">Regresar</button>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="selectedOperation = null">
+              Regresar
+            </button>
           </div>
-          <div class="flex-1 overflow-auto">
+          <div class="flex-1 lg:overflow-auto min-w-0">
             <OperationDetails :operation="selectedOperation" />
           </div>
         </div>
 
         <!-- Caso 2: Vista Principal (Por Socio u Operaciones) -->
-        <div v-else class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 flex-shrink-0">
-            <div>
+        <div v-else class="space-y-3.5 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shrink-0">
+            <div class="min-w-0">
               <h2 class="text-lg font-bold text-base-content">Compra de Acciones (Paso 3)</h2>
               <p class="text-xs text-base-content/60 mt-1">
                 Registra las acciones compradas por los socios en esta reunión. Cada acción tiene un valor nominal de $10.00.
               </p>
             </div>
             <!-- View switcher -->
-            <div class="join border border-base-300 rounded-lg p-0.5 bg-base-200/50">
-              <button 
-                class="btn btn-xs join-item"
+            <div class="join border border-base-300 rounded-lg p-0.5 bg-base-200/50 shrink-0">
+              <button
+                type="button"
+                class="btn btn-sm min-h-11 join-item text-xs"
                 :class="activeView === 'members' ? 'btn-active bg-base-100 font-bold shadow-xs' : 'btn-ghost text-base-content/70'"
                 @click="activeView = 'members'"
               >
                 Por Socio
               </button>
-              <button 
-                class="btn btn-xs join-item"
+              <button
+                type="button"
+                class="btn btn-sm min-h-11 join-item text-xs"
                 :class="activeView === 'operations' ? 'btn-active bg-base-100 font-bold shadow-xs' : 'btn-ghost text-base-content/70'"
                 @click="activeView = 'operations'"
               >
@@ -57,175 +64,251 @@
           </div>
 
           <!-- Search Bar -->
-          <div class="relative w-full max-w-sm flex-shrink-0">
+          <div class="relative w-full sm:max-w-sm shrink-0">
             <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <Search class="w-4 h-4 text-base-content/40" />
+              <Search class="w-4 h-4 text-base-content/40" aria-hidden="true" />
             </span>
-            <input 
-              v-model="searchQuery" 
-              type="text" 
-              :placeholder="activeView === 'members' ? 'Buscar socio...' : 'Buscar operación o socio...'" 
-              class="input input-bordered input-sm w-full pl-9 rounded-lg text-sm bg-base-100 focus:outline-none focus:border-teal-700" 
+            <input
+              v-model="searchQuery"
+              type="search"
+              :placeholder="activeView === 'members' ? 'Buscar socio...' : 'Buscar operación o socio...'"
+              aria-label="Buscar en compra de acciones"
+              class="input input-bordered min-h-11 w-full pl-9 rounded-lg text-sm bg-base-100 focus:outline-none focus:border-teal-700"
             />
           </div>
 
-          <!-- Table of Transactions (Por Socio) -->
-          <div v-if="activeView === 'members'" class="overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0">
-            <table class="table table-zebra w-full text-xs md:text-sm">
-              <thead class="sticky top-0 z-10">
-                <tr class="bg-base-200/50 text-base-content/70">
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Socio</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acciones Compradas</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Inversión</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Total Acumulado</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr 
-                  v-for="member in paginatedMembers" 
-                  :key="member.id"
-                  class="hover:bg-base-200/30 transition-all border-l-4 border-transparent"
-                >
-                  <td class="py-2.5 px-3">
-                    <div class="flex items-center gap-3">
-                      <div 
-                        class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
-                        :style="{ backgroundColor: getMemberColor(member.id) }"
-                      >
-                        {{ getInitials(member.name) }}
-                      </div>
-                      <span class="font-semibold text-base-content text-xs">{{ member.name }}</span>
+          <!-- Vista Por Socio -->
+          <template v-if="activeView === 'members'">
+            <!-- Mobile Cards (<768px) -->
+            <div class="md:hidden space-y-2.5 min-w-0">
+              <article
+                v-for="member in paginatedMembers"
+                :key="member.id"
+                class="rounded-xl border border-base-200 bg-base-100 p-3.5 space-y-2.5 min-w-0"
+              >
+                <div class="flex items-center justify-between gap-2 min-w-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div
+                      class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
+                      :style="{ backgroundColor: getMemberColor(member.id) }"
+                    >
+                      {{ getInitials(member.name) }}
                     </div>
-                  </td>
-                  <td class="py-2.5 px-3 text-center">
-                    <span class="font-medium text-xs">
-                      {{ getMemberPurchasedShares(member.id) }} acciones
-                    </span>
-                  </td>
-                  <td class="py-2.5 px-3 text-right">
-                    <span class="font-bold text-xs text-emerald-600">
-                      {{ formatCurrency(getMemberTotalInvestment(member.id)) }}
-                    </span>
-                  </td>
-                  <td class="py-2.5 px-3 text-right">
-                    <span class="text-xs text-base-content/70">
-                      {{ accumulatedSharesByMember[member.id] || 0 }} acumuladas
-                    </span>
-                  </td>
-                  <td class="py-2.5 px-3 text-center overflow-visible">
-                    <div class="dropdown dropdown-end">
-                      <div tabindex="0" role="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Opciones">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                        </svg>
-                      </div>
-                      <ul tabindex="0" class="dropdown-content menu menu-xs bg-base-100 rounded-box z-50 w-44 p-1.5 shadow border border-base-200">
-                        <li>
-                          <a @click="openBuyModal(member)" class="text-xs gap-2">
-                            <PlusCircle class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Agregar Compra</span>
-                          </a>
-                        </li>
-                        <li>
-                          <a @click="openCdtModal(member)" class="text-xs gap-2">
-                            <Coins class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Crear CDT</span>
-                          </a>
-                        </li>
-                        <li v-if="getMemberPurchasedShares(member.id) > 0 || getMemberTotalInvestment(member.id) > 0">
-                          <a @click="viewReceiptForMember(member)" class="text-xs gap-2">
-                            <Printer class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Imprimir Recibo</span>
-                          </a>
-                        </li>
-                      </ul>
+                    <div class="min-w-0">
+                      <p class="font-semibold text-sm text-base-content truncate">{{ member.name }}</p>
+                      <p class="text-xs text-base-content/60">
+                        {{ getMemberPurchasedShares(member.id) }} compradas · {{ accumulatedSharesByMember[member.id] || 0 }} acum.
+                      </p>
                     </div>
-                  </td>
-                </tr>
-                <tr v-if="filteredMembers.length === 0">
-                  <td colspan="5" class="text-center py-8 text-base-content/50">
-                    No se encontraron socios.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                  </div>
+                  <span class="font-bold text-sm text-emerald-600 tabular-nums shrink-0">
+                    {{ formatCurrency(getMemberTotalInvestment(member.id)) }}
+                  </span>
+                </div>
+                <div v-if="getMemberPurchasedShares(member.id) > 0 || getMemberTotalInvestment(member.id) > 0">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm min-h-11 w-full gap-1.5"
+                    @click="viewReceiptForMember(member)"
+                  >
+                    <Printer class="w-4 h-4" aria-hidden="true" />
+                    <span>Ver Recibo</span>
+                  </button>
+                </div>
+              </article>
+              <div v-if="filteredMembers.length === 0" class="text-center py-8 text-base-content/50 text-sm">
+                No se encontraron socios.
+              </div>
+            </div>
 
-          <!-- Table of Registered Operations (Operaciones) -->
-          <div v-else class="overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0">
-            <table class="table table-zebra w-full text-xs md:text-sm">
-              <thead class="sticky top-0 z-10">
-                <tr class="bg-base-200/50 text-base-content/70">
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Socio</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Descripción</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acciones</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Inversión</th>
-                  <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr 
-                  v-for="op in paginatedOperations" 
-                  :key="op.id"
-                  class="hover:bg-base-200/30 transition-all"
-                >
-                  <td class="py-2.5 px-3">
-                    <span class="font-semibold text-xs text-base-content">{{ getMemberName(op.member_id) }}</span>
-                  </td>
-                  <td class="py-2.5 px-3">
-                    <span class="text-xs text-base-content/85">{{ op.description || op.type }}</span>
-                  </td>
-                  <td class="py-2.5 px-3 text-center">
-                    <span class="font-medium text-xs">{{ getQuantityFromOperation(op) }} uds</span>
-                  </td>
-                  <td class="py-2.5 px-3 text-right">
-                    <span class="font-bold text-xs text-emerald-600">{{ formatCurrency(op.total_amount) }}</span>
-                  </td>
-                  <td class="py-2.5 px-3 text-center">
-                    <div class="flex justify-center items-center gap-1">
-                      <button 
-                        class="btn btn-ghost btn-xs text-teal-700" 
-                        title="Ver detalle"
-                        @click="selectedOperation = op"
+            <!-- Table iPad/Desktop (>=768px) -->
+            <div
+              class="hidden md:block overflow-x-auto lg:overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0"
+              role="region"
+              tabindex="0"
+              aria-label="Tabla de compra de acciones por socio"
+            >
+              <table class="table table-zebra w-full text-xs md:text-sm">
+                <thead class="sticky top-0 z-10">
+                  <tr class="bg-base-200/50 text-base-content/70">
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Socio</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Compradas</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Inversión</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Acumulado</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="member in paginatedMembers"
+                    :key="member.id"
+                    class="hover:bg-base-200/30 transition-all border-l-4 border-transparent"
+                  >
+                    <td class="py-2.5 px-3">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div
+                          class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
+                          :style="{ backgroundColor: getMemberColor(member.id) }"
+                        >
+                          {{ getInitials(member.name) }}
+                        </div>
+                        <span class="font-semibold text-base-content text-xs truncate">{{ member.name }}</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                      <span class="font-medium text-xs">{{ getMemberPurchasedShares(member.id) }} acc.</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                      <span class="font-bold text-xs text-emerald-600 tabular-nums">
+                        {{ formatCurrency(getMemberTotalInvestment(member.id)) }}
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                      <span class="text-xs text-base-content/70 tabular-nums">
+                        {{ accumulatedSharesByMember[member.id] || 0 }} acum.
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-square min-h-11 min-w-11"
+                        :aria-label="`Opciones para ${member.name}`"
+                        :data-test="`step3-actions-btn-${member.id}`"
+                        @click="openActionSheet(member)"
                       >
-                        <Eye class="h-3.5 w-3.5" />
-                        <span class="hidden sm:inline text-xs">Detalle</span>
+                        <MoreVert class="h-5 w-5" aria-hidden="true" />
                       </button>
-                      <button 
-                        class="btn btn-ghost btn-xs text-teal-700" 
-                        title="Imprimir Recibo"
-                        @click="viewReceiptForSingleOperation(op)"
-                      >
-                        <Printer class="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-if="filteredOperations.length === 0">
-                  <td colspan="5" class="text-center py-8 text-base-content/50">
-                    No hay operaciones de compra registradas en esta reunión.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                    </td>
+                  </tr>
+                  <tr v-if="filteredMembers.length === 0">
+                    <td colspan="5" class="text-center py-8 text-base-content/50">
+                      No se encontraron socios.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- Vista Operaciones -->
+          <template v-else>
+            <!-- Mobile Cards (<768px) -->
+            <div class="md:hidden space-y-2.5 min-w-0">
+              <article
+                v-for="op in paginatedOperations"
+                :key="op.id"
+                class="rounded-xl border border-base-200 bg-base-100 p-3.5 space-y-2 min-w-0"
+              >
+                <div class="flex items-start justify-between gap-2 min-w-0">
+                  <div class="min-w-0">
+                    <p class="font-semibold text-sm text-base-content truncate">{{ getMemberName(op.member_id) }}</p>
+                    <p class="text-xs text-base-content/70 break-words">{{ op.description || op.type }}</p>
+                  </div>
+                  <span class="font-bold text-sm text-emerald-600 tabular-nums shrink-0">
+                    {{ formatCurrency(op.total_amount) }}
+                  </span>
+                </div>
+                <div class="flex gap-2 pt-1">
+                  <button type="button" class="btn btn-outline btn-sm min-h-11 flex-1 gap-1.5" @click="selectedOperation = op">
+                    <Eye class="w-4 h-4" aria-hidden="true" />
+                    <span>Detalle</span>
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm min-h-11 flex-1 gap-1.5" @click="viewReceiptForSingleOperation(op)">
+                    <Printer class="w-4 h-4" aria-hidden="true" />
+                    <span>Recibo</span>
+                  </button>
+                </div>
+              </article>
+              <div v-if="filteredOperations.length === 0" class="text-center py-8 text-base-content/50 text-sm">
+                No hay operaciones de compra registradas en esta reunión.
+              </div>
+            </div>
+
+            <!-- Table iPad/Desktop (>=768px) -->
+            <div
+              class="hidden md:block overflow-x-auto lg:overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0"
+              role="region"
+              tabindex="0"
+              aria-label="Tabla de operaciones de compra"
+            >
+              <table class="table table-zebra w-full text-xs md:text-sm">
+                <thead class="sticky top-0 z-10">
+                  <tr class="bg-base-200/50 text-base-content/70">
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Socio</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider">Descripción</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acciones</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-right">Inversión</th>
+                    <th class="py-2 px-3 font-bold text-[11px] uppercase tracking-wider text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="op in paginatedOperations"
+                    :key="op.id"
+                    class="hover:bg-base-200/30 transition-all"
+                  >
+                    <td class="py-2.5 px-3">
+                      <span class="font-semibold text-xs text-base-content">{{ getMemberName(op.member_id) }}</span>
+                    </td>
+                    <td class="py-2.5 px-3 max-w-[180px] truncate">
+                      <span class="text-xs text-base-content/85">{{ op.description || op.type }}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                      <span class="font-medium text-xs">{{ getQuantityFromOperation(op) }} uds</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                      <span class="font-bold text-xs text-emerald-600 tabular-nums">{{ formatCurrency(op.total_amount) }}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                      <div class="flex justify-center items-center gap-1">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm min-h-11 text-teal-700"
+                          title="Ver detalle"
+                          @click="selectedOperation = op"
+                        >
+                          <Eye class="h-4 w-4" aria-hidden="true" />
+                          <span class="hidden lg:inline text-xs">Detalle</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-square min-h-11 min-w-11 text-teal-700"
+                          title="Imprimir Recibo"
+                          aria-label="Imprimir Recibo"
+                          @click="viewReceiptForSingleOperation(op)"
+                        >
+                          <Printer class="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="filteredOperations.length === 0">
+                    <td colspan="5" class="text-center py-8 text-base-content/50">
+                      No hay operaciones de compra registradas en esta reunión.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
 
           <!-- Pagination Footer -->
-          <div class="flex items-center justify-between flex-shrink-0 pt-2 border-t border-base-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 pt-2 border-t border-base-100">
             <span class="text-xs text-base-content/60">
               {{ activeView === 'members' ? `Mostrando ${filteredMembers.length} socios` : `Mostrando ${filteredOperations.length} operaciones` }}
             </span>
             <div class="flex items-center gap-2">
-              <button 
-                class="btn btn-outline btn-xs font-semibold rounded-lg"
+              <button
+                type="button"
+                class="btn btn-outline btn-sm min-h-11 font-semibold rounded-lg"
                 :disabled="activeView === 'members' ? currentPage === 1 : operationsCurrentPage === 1"
                 @click="activeView === 'members' ? currentPage-- : operationsCurrentPage--"
               >
                 Anterior
               </button>
-              <button 
-                class="btn btn-outline btn-xs font-semibold rounded-lg"
+              <button
+                type="button"
+                class="btn btn-outline btn-sm min-h-11 font-semibold rounded-lg"
                 :disabled="activeView === 'members' ? currentPage >= totalPages : operationsCurrentPage >= totalOperationsPages"
                 @click="activeView === 'members' ? currentPage++ : operationsCurrentPage++"
               >
@@ -237,67 +320,118 @@
       </div>
 
       <!-- Panel Derecho (Sidebar de Resumen / Gráfico) - 4 Columnas -->
-      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 justify-between overflow-auto">
+      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 justify-between lg:overflow-auto min-w-0">
         <div class="space-y-4">
           <h3 class="text-sm font-bold text-base-content border-b border-base-200 pb-3 mb-2">Resumen de Compra</h3>
-          
-          <!-- Metrics List -->
+
           <div class="space-y-3.5">
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Total Acciones Compradas:</span>
-              <span class="font-bold text-base-content text-sm">{{ totalStocksPurchased }} Acciones</span>
+              <span class="font-bold text-base-content text-sm tabular-nums">{{ totalStocksPurchased }} Acciones</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Capital Recaudado:</span>
-              <span class="font-bold text-emerald-600 text-sm">{{ formatCurrency(totalCapitalCollected) }}</span>
+              <span class="font-bold text-emerald-600 text-sm tabular-nums">{{ formatCurrency(totalCapitalCollected) }}</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Valor de Acción Nominal:</span>
               <span class="font-bold text-base-content text-sm">$10.00</span>
             </div>
           </div>
 
-          <!-- Circular Chart -->
-          <div class="flex justify-center py-4">
+          <div class="flex justify-center py-3">
             <div class="relative w-28 h-28 flex items-center justify-center">
-              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                <!-- Outer circle track -->
+              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
                 <circle class="text-base-200" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="50" cy="50" />
-                <!-- Progress circle -->
-                <circle class="text-teal-700 transition-all duration-500" stroke-width="8" :stroke-dasharray="251.2" :stroke-dashoffset="251.2 - (251.2 * Math.min(totalStocksPurchased / 100, 1))" stroke-linecap="round" stroke="currentColor" fill="transparent" r="40" cx="50" cy="50" />
+                <circle
+                  class="text-teal-700 transition-all duration-500"
+                  stroke-width="8"
+                  :stroke-dasharray="251.2"
+                  :stroke-dashoffset="251.2 - 251.2 * Math.min(totalStocksPurchased / 100, 1)"
+                  stroke-linecap="round"
+                  stroke="currentColor"
+                  fill="transparent"
+                  r="40"
+                  cx="50"
+                  cy="50"
+                />
               </svg>
               <div class="absolute flex flex-col items-center justify-center text-center">
-                <span class="text-xl font-extrabold text-base-content leading-none">{{ totalStocksPurchased }}</span>
+                <span class="text-xl font-extrabold text-base-content leading-none tabular-nums">{{ totalStocksPurchased }}</span>
                 <span class="text-[9px] text-base-content/50 uppercase font-bold tracking-wider mt-1">Acciones</span>
               </div>
             </div>
           </div>
 
-          <!-- Info Box -->
           <div class="bg-teal-50/40 border border-teal-100 rounded-xl p-4 flex gap-3 text-xs leading-relaxed text-teal-800">
-            <InfoCircle class="h-5 w-5 text-teal-600 shrink-0" />
+            <InfoCircle class="h-5 w-5 text-teal-600 shrink-0" aria-hidden="true" />
             <p>
               Una vez registradas todas las acciones compradas, haz clic en 'Siguiente Paso' para proceder con el Paso 4 de Modificación.
             </p>
           </div>
         </div>
 
-        <div class="space-y-2 mt-6">
-          <button 
-            class="btn btn-block bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-sm border-0 py-2.5"
-            @click="$emit('completed')"
-          >
-            Siguiente Paso: Modificar
-          </button>
-          <button 
-            class="btn btn-block btn-outline border-base-300 hover:bg-base-200 text-base-content font-semibold rounded-lg text-sm"
-            @click="saveDraft"
-          >
-            Guardar Borrador
-          </button>
-        </div>
+        <OperationGuard operation-name="Avanzar desde compra de acciones" mode="hide">
+          <div class="space-y-2 mt-6">
+            <button
+              type="button"
+              class="btn btn-block min-h-11 bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-sm border-0"
+              @click="$emit('completed')"
+            >
+              Siguiente Paso: Modificar
+            </button>
+            <button
+              type="button"
+              class="btn btn-block min-h-11 btn-outline border-base-300 hover:bg-base-200 text-base-content font-semibold rounded-lg text-sm"
+              @click="saveDraft"
+            >
+              Guardar Borrador
+            </button>
+          </div>
+        </OperationGuard>
       </div>
     </div>
+
+    <!-- Action Sheet Modal sin recorte para acciones de socio (reemplaza .dropdown-end recortado) -->
+    <Modal
+      :show="Boolean(actionSheetMember)"
+      :title="actionSheetMember ? `Acciones · ${actionSheetMember.name}` : 'Acciones'"
+      max-width="max-w-sm"
+      @close="actionSheetMember = null"
+    >
+      <div v-if="actionSheetMember" class="flex flex-col gap-2" data-test="step3-action-sheet">
+        <OperationGuard mode="hide">
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step3-action-buy"
+            @click="handleActionSheetBuy(actionSheetMember)"
+          >
+            <PlusCircle class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Agregar Compra</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step3-action-cdt"
+            @click="handleActionSheetCdt(actionSheetMember)"
+          >
+            <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Crear CDT</span>
+          </button>
+        </OperationGuard>
+        <button
+          v-if="getMemberPurchasedShares(actionSheetMember.id) > 0 || getMemberTotalInvestment(actionSheetMember.id) > 0"
+          type="button"
+          class="btn btn-outline min-h-11 justify-start gap-2.5"
+          data-test="step3-action-receipt"
+          @click="handleActionSheetReceipt(actionSheetMember)"
+        >
+          <Printer class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+          <span>Imprimir Recibo</span>
+        </button>
+      </div>
+    </Modal>
 
     <!-- Modals -->
     <EditBuyStockModal
@@ -335,7 +469,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { WarningTriangle, Search, InfoCircle, Printer, PlusCircle, Coins, Eye } from 'iconoir-vue/regular'
+import { WarningTriangle, Search, InfoCircle, Printer, PlusCircle, Coins, Eye, MoreVert } from 'iconoir-vue/regular'
 import { membersApi, type Member, type PurchaseStockRequest } from '@/api/members.api'
 import { stocksApi, type Stock } from '@/api/stocks.api'
 import { useActiveMeetingStore } from '../../stores/activeMeeting'
@@ -343,6 +477,8 @@ import { meetingsApi, type Operation } from '@/api/meetings.api'
 import { formatCurrency } from '@/shared/utils/formatters'
 import { usePrintReceipt } from '@/shared/composables/usePrintReceipt'
 import { useToast } from '@/shared/composables/useToast'
+import Modal from '@/shared/components/Modal.vue'
+import OperationGuard from '@/shared/components/OperationGuard.vue'
 import EditBuyStockModal from './EditBuyStockModal.vue'
 import CreateCdtModal from './CreateCdtModal.vue'
 import PrintReceiptModal from '@/shared/components/PrintReceiptModal.vue'
@@ -354,6 +490,26 @@ defineEmits<{
 
 const toast = useToast()
 const store = useActiveMeetingStore()
+const actionSheetMember = ref<Member | null>(null)
+
+function openActionSheet(member: Member) {
+  actionSheetMember.value = member
+}
+
+function handleActionSheetBuy(member: Member) {
+  actionSheetMember.value = null
+  openBuyModal(member)
+}
+
+function handleActionSheetCdt(member: Member) {
+  actionSheetMember.value = null
+  openCdtModal(member)
+}
+
+function handleActionSheetReceipt(member: Member) {
+  actionSheetMember.value = null
+  viewReceiptForMember(member)
+}
 const members = ref<Member[]>([])
 const stocks = ref<Stock[]>([])
 const registeredOperations = ref<Operation[]>([])

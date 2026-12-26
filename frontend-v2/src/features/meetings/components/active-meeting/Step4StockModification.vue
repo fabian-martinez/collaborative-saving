@@ -1,39 +1,41 @@
 <template>
-  <div class="h-full flex flex-col min-h-0 overflow-hidden">
+  <div class="lg:h-full flex flex-col min-h-0 lg:overflow-hidden min-w-0">
     <div v-if="isLoadingMembers" class="flex justify-center items-center py-12 flex-1">
       <span class="loading loading-spinner loading-lg text-teal-700"></span>
     </div>
 
-    <div v-if="memberError && !isLoadingMembers" class="alert alert-error mb-4 shadow-sm flex-shrink-0">
-      <WarningTriangle class="shrink-0 h-6 w-6" />
+    <div v-if="memberError && !isLoadingMembers" class="alert alert-error mb-4 shadow-sm shrink-0">
+      <WarningTriangle class="shrink-0 h-6 w-6" aria-hidden="true" />
       <span>{{ memberError }}</span>
     </div>
 
-    <div v-if="!isLoadingMembers && !memberError" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
+    <div
+      v-if="!isLoadingMembers && !memberError"
+      class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-stretch flex-1 min-h-0 lg:overflow-hidden min-w-0"
+    >
       <!-- Panel Izquierdo (Workspace Principal) - 8 Columnas -->
-      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 overflow-hidden">
-        
+      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 lg:overflow-hidden min-w-0">
         <!-- Caso 1: Detalle de operación seleccionada -->
-        <div v-if="stockModification.selectedOperation.value" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <div>
-              <h2 class="text-xl font-bold">Detalle de Operaciones</h2>
-              <p v-if="selectedMember" class="text-xs text-base-content/60">Socio: {{ selectedMember.name }}</p>
+        <div v-if="stockModification.selectedOperation.value" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <div class="min-w-0">
+              <h2 class="text-lg sm:text-xl font-bold">Detalle de Operaciones</h2>
+              <p class="text-xs text-base-content/60 truncate">Socio: {{ selectedMemberName }}</p>
             </div>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="closeOperationDetail">Regresar</button>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="closeOperationDetail">Regresar</button>
           </div>
-          <div class="flex-1 overflow-auto space-y-4">
-            <div 
-              v-for="op in getSelectedMemberOperations()" 
+          <div class="flex-1 lg:overflow-auto space-y-4 min-w-0">
+            <div
+              v-for="op in getSelectedMemberOperations()"
               :key="op.id"
-              class="card bg-base-200/40 border border-base-200 p-4 rounded-xl space-y-3"
+              class="card bg-base-200/40 border border-base-200 p-4 rounded-xl space-y-3 min-w-0"
             >
-              <div class="flex justify-between items-start">
-                <div>
-                  <h4 class="font-bold text-sm text-base-content">{{ op.description || op.type }}</h4>
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div class="min-w-0">
+                  <h4 class="font-bold text-sm text-base-content break-words">{{ op.description || op.type }}</h4>
                   <p class="text-xs text-base-content/60">{{ formatDate(op.date) }}</p>
                 </div>
-                <span class="font-mono font-bold text-sm text-teal-700">{{ formatCurrency(op.total_amount) }}</span>
+                <span class="font-mono font-bold text-sm text-teal-700 tabular-nums shrink-0">{{ formatCurrency(op.total_amount) }}</span>
               </div>
               <OperationDetails :operation="op" />
             </div>
@@ -41,235 +43,269 @@
         </div>
 
         <!-- Caso 2: Recibo de Modificación (Intercambio) en curso -->
-        <div v-else-if="stockModification.showModificationReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <h2 class="text-xl font-bold">Modificación de Acciones</h2>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="cancelModification">Cancelar</button>
+        <div v-else-if="stockModification.showModificationReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <h2 class="text-lg sm:text-xl font-bold">Modificación de Acciones</h2>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="cancelModification">Cancelar</button>
           </div>
-          
-          <div class="space-y-4 flex-1 overflow-auto" v-if="stockModification.modificationReceipt.value">
+
+          <div class="space-y-4 flex-1 lg:overflow-auto min-w-0" v-if="stockModification.modificationReceipt.value">
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Detalle del intercambio</h3>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="min-w-0">
                   <h4 class="font-medium text-error">Entregar:</h4>
-                  <p class="text-lg">{{ stockModification.modificationReceipt.value.fromStockType }}</p>
+                  <p class="text-base sm:text-lg break-words">{{ stockModification.modificationReceipt.value.fromStockType }}</p>
                   <p class="text-sm text-base-content/70">
                     {{ stockModification.modificationReceipt.value.fromQuantity }} uds. x $
                     <CopyOnDblClickNumber :value="stockModification.modificationReceipt.value.fromUnitValue" />
                   </p>
-                  <p class="font-mono text-lg text-error">-{{ formatCurrency(stockModification.modificationReceipt.value.fromValue) }}</p>
+                  <p class="font-mono text-base sm:text-lg text-error tabular-nums">-{{ formatCurrency(stockModification.modificationReceipt.value.fromValue) }}</p>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <h4 class="font-medium text-success">Recibir:</h4>
-                  <p class="text-lg">{{ stockModification.modificationReceipt.value.toStockType }}</p>
+                  <p class="text-base sm:text-lg break-words">{{ stockModification.modificationReceipt.value.toStockType }}</p>
                   <p class="text-sm text-base-content/70">
                     {{ stockModification.modificationReceipt.value.toQuantity }} uds. x $
                     <CopyOnDblClickNumber :value="stockModification.modificationReceipt.value.toUnitValue" />
                   </p>
-                  <p class="font-mono text-lg text-success">+{{ formatCurrency(stockModification.modificationReceipt.value.toValue) }}</p>
+                  <p class="font-mono text-base sm:text-lg text-success tabular-nums">+{{ formatCurrency(stockModification.modificationReceipt.value.toValue) }}</p>
                 </div>
               </div>
             </div>
-            
+
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Diferencia</h3>
-              <div class="flex items-center justify-between">
-                <span class="text-lg">{{ stockModification.modificationReceipt.value.difference >= 0 ? 'A favor del socio:' : 'Debe pagar:' }}</span>
-                <span class="font-mono text-2xl font-bold" :class="stockModification.modificationReceipt.value.difference >= 0 ? 'text-success' : 'text-error'">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-base sm:text-lg">{{ stockModification.modificationReceipt.value.difference >= 0 ? 'A favor del socio:' : 'Debe pagar:' }}</span>
+                <span class="font-mono text-xl sm:text-2xl font-bold tabular-nums" :class="stockModification.modificationReceipt.value.difference >= 0 ? 'text-success' : 'text-error'">
                   {{ stockModification.modificationReceipt.value.difference >= 0 ? '+' : '-' }}{{ formatCurrency(Math.abs(stockModification.modificationReceipt.value.difference)) }}
                 </span>
               </div>
-              
+
               <div class="mt-4">
-                <h4 class="font-medium mb-2">Manejo de la diferencia:</h4>
-                <p class="text-sm">{{ stockModification.modificationReceipt.value.differenceHandling }}</p>
+                <h4 class="font-medium mb-1">Manejo de la diferencia:</h4>
+                <p class="text-sm break-words">{{ stockModification.modificationReceipt.value.differenceHandling }}</p>
               </div>
             </div>
-            
-            <div class="flex items-baseline text-2xl font-bold">
-              <span class="flex-shrink-0">Operación neta:</span>
-              <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-              <span class="flex-shrink-0 text-primary font-mono">{{ formatCurrency(Math.abs(stockModification.modificationReceipt.value.difference)) }}</span>
+
+            <div class="flex flex-wrap items-baseline justify-between gap-2 text-lg sm:text-2xl font-bold">
+              <span class="shrink-0">Operación neta:</span>
+              <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+              <span class="shrink-0 text-primary font-mono tabular-nums">{{ formatCurrency(Math.abs(stockModification.modificationReceipt.value.difference)) }}</span>
             </div>
           </div>
-          
-          <div class="text-right mt-6 flex-shrink-0">
-            <button class="btn btn-success btn-block md:w-auto md:px-12 rounded-lg" @click="confirmModification" :disabled="stockModification.isProcessing.value">
-              <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
-              <span v-if="!stockModification.isProcessing.value">Confirmar Modificación</span>
-              <span v-else>Procesando...</span>
-            </button>
-          </div>
+
+          <OperationGuard mode="hide">
+            <div class="text-right mt-4 shrink-0">
+              <button
+                type="button"
+                class="btn btn-success btn-block md:w-auto md:px-12 min-h-11 rounded-lg"
+                @click="confirmModification"
+                :disabled="stockModification.isProcessing.value"
+              >
+                <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
+                <span v-if="!stockModification.isProcessing.value">Confirmar Modificación</span>
+                <span v-else>Procesando...</span>
+              </button>
+            </div>
+          </OperationGuard>
         </div>
 
         <!-- Caso 3: Recibo de Transferencia en curso -->
-        <div v-else-if="stockModification.showTransferReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <h2 class="text-xl font-bold">Transferencia de Acciones</h2>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="cancelTransfer">Cancelar</button>
+        <div v-else-if="stockModification.showTransferReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <h2 class="text-lg sm:text-xl font-bold">Transferencia de Acciones</h2>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="cancelTransfer">Cancelar</button>
           </div>
-          
-          <div class="space-y-4 flex-1 overflow-auto" v-if="stockModification.transferReceipt.value">
+
+          <div class="space-y-4 flex-1 lg:overflow-auto min-w-0" v-if="stockModification.transferReceipt.value">
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Detalle de la transferencia</h3>
-              <div class="flex items-baseline">
-                <div class="flex-shrink-0">
-                  <p class="font-semibold text-xl">{{ stockModification.transferReceipt.value.stockType }}</p>
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-lg sm:text-xl break-words">{{ stockModification.transferReceipt.value.stockType }}</p>
                   <p class="text-sm text-base-content/70">
                     {{ stockModification.transferReceipt.value.quantity }} uds. x $
                     <CopyOnDblClickNumber :value="stockModification.transferReceipt.value.unitValue" />
                   </p>
-                  <p class="text-sm text-base-content/70 mt-2">De: {{ selectedMemberName }}</p>
-                  <p class="text-sm text-base-content/70">Para: {{ stockModification.transferReceipt.value.toMemberName }}</p>
+                  <p class="text-sm text-base-content/70 mt-2 break-words">De: {{ selectedMemberName }}</p>
+                  <p class="text-sm text-base-content/70 break-words">Para: {{ stockModification.transferReceipt.value.toMemberName }}</p>
                 </div>
-                <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-                <div class="flex-shrink-0">
-                  <p class="w-36 text-right font-mono text-2xl font-bold text-teal-700">{{ formatCurrency(stockModification.transferReceipt.value.totalValue) }}</p>
+                <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+                <div class="shrink-0">
+                  <p class="text-right font-mono text-xl sm:text-2xl font-bold text-teal-700 tabular-nums">
+                    {{ formatCurrency(stockModification.transferReceipt.value.totalValue) }}
+                  </p>
                 </div>
               </div>
             </div>
-            
-            <div class="flex items-baseline text-2xl font-bold">
-              <span class="flex-shrink-0">Total a transferir:</span>
-              <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-              <span class="flex-shrink-0 text-primary font-mono">{{ formatCurrency(stockModification.transferReceipt.value.totalValue) }}</span>
+
+            <div class="flex flex-wrap items-baseline justify-between gap-2 text-lg sm:text-2xl font-bold">
+              <span class="shrink-0">Total a transferir:</span>
+              <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+              <span class="shrink-0 text-primary font-mono tabular-nums">{{ formatCurrency(stockModification.transferReceipt.value.totalValue) }}</span>
             </div>
           </div>
-          
-          <div class="text-right mt-6 flex-shrink-0">
-            <button class="btn btn-success btn-block md:w-auto md:px-12 rounded-lg" @click="confirmTransfer" :disabled="stockModification.isProcessing.value">
-              <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
-              <span v-if="!stockModification.isProcessing.value">Confirmar Transferencia</span>
-              <span v-else>Procesando...</span>
-            </button>
-          </div>
+
+          <OperationGuard mode="hide">
+            <div class="text-right mt-4 shrink-0">
+              <button
+                type="button"
+                class="btn btn-success btn-block md:w-auto md:px-12 min-h-11 rounded-lg"
+                @click="confirmTransfer"
+                :disabled="stockModification.isProcessing.value"
+              >
+                <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
+                <span v-if="!stockModification.isProcessing.value">Confirmar Transferencia</span>
+                <span v-else>Procesando...</span>
+              </button>
+            </div>
+          </OperationGuard>
         </div>
 
         <!-- Caso 4: Recibo de Pago de Crédito con Acciones -->
-        <div v-else-if="stockModification.showLoanPaymentReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <h2 class="text-xl font-bold">Pago de Crédito con Acciones</h2>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="cancelLoanPayment">Cancelar</button>
+        <div v-else-if="stockModification.showLoanPaymentReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <h2 class="text-lg sm:text-xl font-bold">Pago de Crédito con Acciones</h2>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="cancelLoanPayment">Cancelar</button>
           </div>
-          
-          <div class="space-y-4 flex-1 overflow-auto" v-if="stockModification.loanPaymentReceipt.value">
+
+          <div class="space-y-4 flex-1 lg:overflow-auto min-w-0" v-if="stockModification.loanPaymentReceipt.value">
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Detalle del pago</h3>
-              <div class="flex items-baseline">
-                <div class="flex-shrink-0">
-                  <p class="font-semibold text-xl">{{ stockModification.loanPaymentReceipt.value.stockType }}</p>
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-lg sm:text-xl break-words">{{ stockModification.loanPaymentReceipt.value.stockType }}</p>
                   <p class="text-sm text-base-content/70">
                     {{ stockModification.loanPaymentReceipt.value.quantity }} uds. x $
                     <CopyOnDblClickNumber :value="stockModification.loanPaymentReceipt.value.unitValue" />
                   </p>
-                  <p class="text-sm text-base-content/70 mt-2">Crédito: {{ stockModification.loanPaymentReceipt.value.loanType }}</p>
+                  <p class="text-sm text-base-content/70 mt-2 break-words">Crédito: {{ stockModification.loanPaymentReceipt.value.loanType }}</p>
                 </div>
-                <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-                <div class="flex-shrink-0">
-                  <p class="w-36 text-right font-mono text-2xl font-bold text-teal-700">{{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}</p>
+                <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+                <div class="shrink-0">
+                  <p class="text-right font-mono text-xl sm:text-2xl font-bold text-teal-700 tabular-nums">
+                    {{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}
+                  </p>
                 </div>
               </div>
             </div>
-            
+
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Impacto en el crédito</h3>
               <div class="space-y-2">
-                <div class="flex justify-between text-xs">
+                <div class="flex justify-between gap-2 text-xs">
                   <span>Saldo actual:</span>
-                  <span class="font-mono">{{ formatCurrency(stockModification.loanPaymentReceipt.value.currentBalance) }}</span>
+                  <span class="font-mono tabular-nums">{{ formatCurrency(stockModification.loanPaymentReceipt.value.currentBalance) }}</span>
                 </div>
-                <div class="flex justify-between text-xs">
+                <div class="flex justify-between gap-2 text-xs">
                   <span>Abono:</span>
-                  <span class="font-mono text-success">-{{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}</span>
+                  <span class="font-mono text-success tabular-nums">-{{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}</span>
                 </div>
-                <div class="border-t border-base-300/50 pt-2 flex justify-between font-bold text-sm">
+                <div class="border-t border-base-300/50 pt-2 flex justify-between gap-2 font-bold text-sm">
                   <span>Nuevo saldo:</span>
-                  <span class="font-mono" :class="stockModification.loanPaymentReceipt.value.newBalance > 0 ? 'text-warning' : 'text-success'">
+                  <span class="font-mono tabular-nums" :class="stockModification.loanPaymentReceipt.value.newBalance > 0 ? 'text-warning' : 'text-success'">
                     {{ formatCurrency(stockModification.loanPaymentReceipt.value.newBalance) }}
                   </span>
                 </div>
               </div>
             </div>
-            
-            <div class="flex items-baseline text-2xl font-bold">
-              <span class="flex-shrink-0">Total aplicado:</span>
-              <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-              <span class="flex-shrink-0 text-primary font-mono">{{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}</span>
+
+            <div class="flex flex-wrap items-baseline justify-between gap-2 text-lg sm:text-2xl font-bold">
+              <span class="shrink-0">Total aplicado:</span>
+              <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+              <span class="shrink-0 text-primary font-mono tabular-nums">{{ formatCurrency(stockModification.loanPaymentReceipt.value.totalValue) }}</span>
             </div>
           </div>
-          
-          <div class="text-right mt-6 flex-shrink-0">
-            <button class="btn btn-success btn-block md:w-auto md:px-12 rounded-lg" @click="confirmLoanPayment" :disabled="stockModification.isProcessing.value">
-              <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
-              <span v-if="!stockModification.isProcessing.value">Confirmar Pago</span>
-              <span v-else>Procesando...</span>
-            </button>
-          </div>
+
+          <OperationGuard mode="hide">
+            <div class="text-right mt-4 shrink-0">
+              <button
+                type="button"
+                class="btn btn-success btn-block md:w-auto md:px-12 min-h-11 rounded-lg"
+                @click="confirmLoanPayment"
+                :disabled="stockModification.isProcessing.value"
+              >
+                <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
+                <span v-if="!stockModification.isProcessing.value">Confirmar Pago</span>
+                <span v-else>Procesando...</span>
+              </button>
+            </div>
+          </OperationGuard>
         </div>
 
         <!-- Caso 5: Recibo de Pago de Crédito con Efectivo -->
-        <div v-else-if="stockModification.showCashLoanPaymentReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex justify-between items-center mb-4 flex-shrink-0">
-            <h2 class="text-xl font-bold">Abono a Crédito con Efectivo</h2>
-            <button class="btn btn-outline btn-sm rounded-lg" @click="cancelCashLoanPayment">Cancelar</button>
+        <div v-else-if="stockModification.showCashLoanPaymentReceipt.value" class="space-y-4 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
+            <h2 class="text-lg sm:text-xl font-bold">Abono a Crédito con Efectivo</h2>
+            <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="cancelCashLoanPayment">Cancelar</button>
           </div>
-          
-          <div class="space-y-4 flex-1 overflow-auto" v-if="stockModification.cashLoanPaymentReceipt.value">
+
+          <div class="space-y-4 flex-1 lg:overflow-auto min-w-0" v-if="stockModification.cashLoanPaymentReceipt.value">
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Detalle del pago</h3>
-              <div class="flex items-baseline">
-                <div class="flex-shrink-0">
-                  <p class="font-semibold text-xl">Efectivo</p>
-                  <p class="text-sm text-base-content/70">Crédito: {{ stockModification.cashLoanPaymentReceipt.value.loanType }}</p>
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-lg sm:text-xl">Efectivo</p>
+                  <p class="text-sm text-base-content/70 break-words">Crédito: {{ stockModification.cashLoanPaymentReceipt.value.loanType }}</p>
                 </div>
-                <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-                <div class="flex-shrink-0">
-                  <p class="w-36 text-right font-mono text-2xl font-bold text-teal-700">{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}</p>
+                <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+                <div class="shrink-0">
+                  <p class="text-right font-mono text-xl sm:text-2xl font-bold text-teal-700 tabular-nums">
+                    {{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}
+                  </p>
                 </div>
               </div>
             </div>
-            
+
             <div class="bg-base-200 p-4 rounded-xl">
               <h3 class="font-semibold mb-2">Impacto en el crédito</h3>
               <div class="space-y-2">
-                <div class="flex justify-between text-xs">
+                <div class="flex justify-between gap-2 text-xs">
                   <span>Saldo actual:</span>
-                  <span class="font-mono">{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.currentBalance) }}</span>
+                  <span class="font-mono tabular-nums">{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.currentBalance) }}</span>
                 </div>
-                <div class="flex justify-between text-xs">
+                <div class="flex justify-between gap-2 text-xs">
                   <span>Abono:</span>
-                  <span class="font-mono text-success">-{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}</span>
+                  <span class="font-mono text-success tabular-nums">-{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}</span>
                 </div>
-                <div class="border-t border-base-300/50 pt-2 flex justify-between font-bold text-sm">
+                <div class="border-t border-base-300/50 pt-2 flex justify-between gap-2 font-bold text-sm">
                   <span>Nuevo saldo:</span>
-                  <span class="font-mono" :class="stockModification.cashLoanPaymentReceipt.value.newBalance > 0 ? 'text-warning' : 'text-success'">
+                  <span class="font-mono tabular-nums" :class="stockModification.cashLoanPaymentReceipt.value.newBalance > 0 ? 'text-warning' : 'text-success'">
                     {{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.newBalance) }}
                   </span>
                 </div>
               </div>
             </div>
-            
-            <div class="flex items-baseline text-2xl font-bold">
-              <span class="flex-shrink-0">Total aplicado:</span>
-              <div class="flex-grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
-              <span class="flex-shrink-0 text-primary font-mono">{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}</span>
+
+            <div class="flex flex-wrap items-baseline justify-between gap-2 text-lg sm:text-2xl font-bold">
+              <span class="shrink-0">Total aplicado:</span>
+              <div class="hidden sm:block grow border-b-2 border-dotted border-base-300/70 mx-4"></div>
+              <span class="shrink-0 text-primary font-mono tabular-nums">{{ formatCurrency(stockModification.cashLoanPaymentReceipt.value.paymentAmount) }}</span>
             </div>
           </div>
-          
-          <div class="text-right mt-6 flex-shrink-0">
-            <button class="btn btn-success btn-block md:w-auto md:px-12 rounded-lg" @click="confirmCashLoanPayment" :disabled="stockModification.isProcessing.value">
-              <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
-              <span v-if="!stockModification.isProcessing.value">Confirmar Abono</span>
-              <span v-else>Procesando...</span>
-            </button>
-          </div>
+
+          <OperationGuard mode="hide">
+            <div class="text-right mt-4 shrink-0">
+              <button
+                type="button"
+                class="btn btn-success btn-block md:w-auto md:px-12 min-h-11 rounded-lg"
+                @click="confirmCashLoanPayment"
+                :disabled="stockModification.isProcessing.value"
+              >
+                <span v-if="stockModification.isProcessing.value" class="loading loading-spinner loading-xs mr-2"></span>
+                <span v-if="!stockModification.isProcessing.value">Confirmar Abono</span>
+                <span v-else>Procesando...</span>
+              </button>
+            </div>
+          </OperationGuard>
         </div>
 
         <!-- Caso 6: Tabla General de Operaciones de Modificación -->
-        <div v-else class="space-y-4 flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 flex-shrink-0">
-            <div>
+        <div v-else class="space-y-3.5 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shrink-0">
+            <div class="min-w-0">
               <h2 class="text-lg font-bold text-base-content">Modificación de Acciones (Paso 4)</h2>
               <p class="text-xs text-base-content/60 mt-1">
                 Registra los intercambios, transferencias, retiros o pagos de crédito con acciones realizados por los socios en esta reunión.
@@ -278,20 +314,68 @@
           </div>
 
           <!-- Search Bar -->
-          <div class="relative w-full max-w-sm flex-shrink-0">
+          <div class="relative w-full sm:max-w-sm shrink-0">
             <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <Search class="w-4 h-4 text-base-content/40" />
+              <Search class="w-4 h-4 text-base-content/40" aria-hidden="true" />
             </span>
-            <input 
-              v-model="searchQuery" 
-              type="text" 
-              placeholder="Buscar socio..." 
-              class="input input-bordered input-sm w-full pl-9 rounded-lg text-sm bg-base-100 focus:outline-none focus:border-teal-700" 
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Buscar socio..."
+              aria-label="Buscar socio en modificación de acciones"
+              class="input input-bordered min-h-11 w-full pl-9 rounded-lg text-sm bg-base-100 focus:outline-none focus:border-teal-700"
             />
           </div>
 
-          <!-- Table of Modifications -->
-          <div class="overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0">
+          <!-- Mobile Cards (<768px) -->
+          <div class="md:hidden space-y-2.5 min-w-0">
+            <article
+              v-for="member in paginatedMembers"
+              :key="member.id"
+              class="rounded-xl border border-base-200 bg-base-100 p-3.5 space-y-2.5 min-w-0"
+            >
+              <div class="flex items-start justify-between gap-2 min-w-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div
+                    class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
+                    :style="{ backgroundColor: getMemberColor(member.id) }"
+                  >
+                    {{ getInitials(member.name) }}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-sm text-base-content truncate">{{ member.name }}</p>
+                    <p class="text-xs text-base-content/70 break-words">
+                      {{ getMemberOperationsCount(member.id) }} ops · {{ getMemberOperationsDetails(member.id) }}
+                    </p>
+                  </div>
+                </div>
+                <span class="font-bold text-sm text-teal-700 tabular-nums shrink-0">
+                  {{ formatCurrency(getMemberOperationsNetValue(member.id)) }}
+                </span>
+              </div>
+              <div v-if="getMemberOperationsCount(member.id) > 0">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm min-h-11 w-full gap-1.5"
+                  @click="showMemberOperationsDetail(member)"
+                >
+                  <Eye class="w-4 h-4" aria-hidden="true" />
+                  <span>Ver Detalles</span>
+                </button>
+              </div>
+            </article>
+            <div v-if="filteredMembers.length === 0" class="text-center py-8 text-base-content/50 text-sm">
+              No se encontraron socios.
+            </div>
+          </div>
+
+          <!-- Table of Modifications iPad/Desktop (>=768px) -->
+          <div
+            class="hidden md:block overflow-x-auto lg:overflow-auto w-full border border-base-200 rounded-lg flex-1 min-h-0"
+            role="region"
+            tabindex="0"
+            aria-label="Tabla de modificación de acciones por socio"
+          >
             <table class="table table-zebra w-full text-xs md:text-sm">
               <thead class="sticky top-0 z-10">
                 <tr class="bg-base-200/50 text-base-content/70">
@@ -303,23 +387,23 @@
                 </tr>
               </thead>
               <tbody>
-                <tr 
-                  v-for="member in paginatedMembers" 
+                <tr
+                  v-for="member in paginatedMembers"
                   :key="member.id"
                   class="hover:bg-base-200/30 transition-all border-l-4 border-transparent"
                 >
                   <td class="py-2.5 px-3">
-                    <div class="flex items-center gap-3">
-                      <div 
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div
                         class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
                         :style="{ backgroundColor: getMemberColor(member.id) }"
                       >
                         {{ getInitials(member.name) }}
                       </div>
-                      <span class="font-semibold text-base-content text-xs">{{ member.name }}</span>
+                      <span class="font-semibold text-base-content text-xs truncate">{{ member.name }}</span>
                     </div>
                   </td>
-                  <td class="py-2.5 px-3 text-center">
+                  <td class="py-2.5 px-3 text-center whitespace-nowrap">
                     <span class="badge badge-sm font-semibold">
                       {{ getMemberOperationsCount(member.id) }} ops
                     </span>
@@ -327,49 +411,19 @@
                   <td class="py-2.5 px-3 max-w-xs truncate">
                     <span class="text-xs text-base-content/85">{{ getMemberOperationsDetails(member.id) }}</span>
                   </td>
-                  <td class="py-2.5 px-3 text-right">
-                    <span class="font-bold text-xs text-teal-700">{{ formatCurrency(getMemberOperationsNetValue(member.id)) }}</span>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                    <span class="font-bold text-xs text-teal-700 tabular-nums">{{ formatCurrency(getMemberOperationsNetValue(member.id)) }}</span>
                   </td>
-                  <td class="py-2.5 px-3 text-center overflow-visible">
-                    <div class="dropdown dropdown-end">
-                      <div tabindex="0" role="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Opciones">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                        </svg>
-                      </div>
-                      <ul tabindex="0" class="dropdown-content menu menu-xs bg-base-100 rounded-box z-50 w-48 p-1.5 shadow border border-base-200">
-                        <li>
-                          <a @click="openTransferModalWrapper(member)" class="text-xs gap-2">
-                            <ArrowRight class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Transferir</span>
-                          </a>
-                        </li>
-                        <li>
-                          <a @click="openLoanPaymentModalWrapper(member)" class="text-xs gap-2">
-                            <Coins class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Pago Crédito (Acciones)</span>
-                          </a>
-                        </li>
-                        <li>
-                          <a @click="openCashLoanPaymentModalWrapper(member)" class="text-xs gap-2">
-                            <HandCash class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Abono Efectivo</span>
-                          </a>
-                        </li>
-                        <li>
-                          <a @click="openModificationModalWrapper(member)" class="text-xs gap-2">
-                            <EditPencil class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Modificar Acciones</span>
-                          </a>
-                        </li>
-                        <li v-if="getMemberOperationsCount(member.id) > 0">
-                          <a @click="showMemberOperationsDetail(member)" class="text-xs gap-2">
-                            <Eye class="h-3.5 w-3.5 text-teal-700 shrink-0" />
-                            <span>Ver Detalles</span>
-                          </a>
-                        </li>
-                      </ul>
-                    </div>
+                  <td class="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-square min-h-11 min-w-11"
+                      :aria-label="`Opciones para ${member.name}`"
+                      :data-test="`step4-actions-btn-${member.id}`"
+                      @click="openActionSheet(member)"
+                    >
+                      <MoreVert class="h-5 w-5" aria-hidden="true" />
+                    </button>
                   </td>
                 </tr>
                 <tr v-if="filteredMembers.length === 0">
@@ -382,20 +436,22 @@
           </div>
 
           <!-- Pagination Footer -->
-          <div class="flex items-center justify-between flex-shrink-0 pt-2 border-t border-base-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 pt-2 border-t border-base-100">
             <span class="text-xs text-base-content/60">
               Mostrando {{ filteredMembers.length }} socios
             </span>
             <div class="flex items-center gap-2">
-              <button 
-                class="btn btn-outline btn-xs font-semibold rounded-lg"
+              <button
+                type="button"
+                class="btn btn-outline btn-sm min-h-11 font-semibold rounded-lg"
                 :disabled="currentPage === 1"
                 @click="currentPage--"
               >
                 Anterior
               </button>
-              <button 
-                class="btn btn-outline btn-xs font-semibold rounded-lg"
+              <button
+                type="button"
+                class="btn btn-outline btn-sm min-h-11 font-semibold rounded-lg"
                 :disabled="currentPage >= totalPages"
                 @click="currentPage++"
               >
@@ -407,37 +463,46 @@
       </div>
 
       <!-- Panel Derecho (Sidebar de Resumen / Gráfico) - 4 Columnas -->
-      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 justify-between overflow-auto">
+      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 justify-between lg:overflow-auto min-w-0">
         <div class="space-y-4">
           <h3 class="text-sm font-bold text-base-content border-b border-base-200 pb-3 mb-2">Resumen de Modificaciones</h3>
-          
+
           <!-- Metrics List -->
           <div class="space-y-3.5">
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline gap-2 text-xs">
               <span class="text-base-content/60 font-medium">Total de Operaciones:</span>
-              <span class="font-bold text-base-content text-sm">{{ totalOperations }} Operaciones</span>
+              <span class="font-bold text-base-content text-sm tabular-nums">{{ totalOperations }} Operaciones</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline gap-2 text-xs">
               <span class="text-base-content/60 font-medium">Total Transferido:</span>
-              <span class="font-bold text-teal-700 text-sm">{{ formatCurrency(totalTransfersValue) }}</span>
+              <span class="font-bold text-teal-700 text-sm tabular-nums">{{ formatCurrency(totalTransfersValue) }}</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline gap-2 text-xs">
               <span class="text-base-content/60 font-medium">Valor Neto Movilizado:</span>
-              <span class="font-bold text-teal-755 text-sm font-mono">{{ formatCurrency(totalNetMobilized) }}</span>
+              <span class="font-bold text-teal-700 text-sm font-mono tabular-nums">{{ formatCurrency(totalNetMobilized) }}</span>
             </div>
           </div>
 
           <!-- Circular Chart -->
           <div class="flex justify-center py-4">
             <div class="relative w-28 h-28 flex items-center justify-center">
-              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                <!-- Outer circle track -->
+              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
                 <circle class="text-base-200" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="50" cy="50" />
-                <!-- Progress circle -->
-                <circle class="text-teal-700 transition-all duration-500" stroke-width="8" :stroke-dasharray="251.2" :stroke-dashoffset="251.2 - (251.2 * Math.min(totalOperations / 10, 1))" stroke-linecap="round" stroke="currentColor" fill="transparent" r="40" cx="50" cy="50" />
+                <circle
+                  class="text-teal-700 transition-all duration-500"
+                  stroke-width="8"
+                  :stroke-dasharray="251.2"
+                  :stroke-dashoffset="251.2 - (251.2 * Math.min(totalOperations / 10, 1))"
+                  stroke-linecap="round"
+                  stroke="currentColor"
+                  fill="transparent"
+                  r="40"
+                  cx="50"
+                  cy="50"
+                />
               </svg>
               <div class="absolute flex flex-col items-center justify-center text-center">
-                <span class="text-xl font-extrabold text-base-content leading-none">{{ totalOperations }}</span>
+                <span class="text-xl font-extrabold text-base-content leading-none tabular-nums">{{ totalOperations }}</span>
                 <span class="text-[9px] text-base-content/50 uppercase font-bold tracking-wider mt-1">Operaciones</span>
               </div>
             </div>
@@ -445,37 +510,107 @@
 
           <!-- Info Box -->
           <div class="bg-teal-50/40 border border-teal-100 rounded-xl p-4 flex gap-3 text-xs leading-relaxed text-teal-800">
-            <InfoCircle class="h-5 w-5 text-teal-600 shrink-0" />
+            <InfoCircle class="h-5 w-5 text-teal-600 shrink-0" aria-hidden="true" />
             <p>
               Revisa todas las modificaciones registradas. Una vez que estés conforme con los cambios, haz clic en 'Siguiente Paso' para proceder con el Paso 5 de Desembolsos.
             </p>
           </div>
         </div>
 
-        <div class="space-y-2 mt-6">
-          <button 
-            class="btn btn-block bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-sm border-0 py-2.5"
-            @click="$emit('completed')"
-          >
-            Siguiente Paso: Desembolsos
-          </button>
-          <button 
-            class="btn btn-block btn-outline border-base-300 hover:bg-base-200 text-base-content font-semibold rounded-lg text-sm"
-            @click="saveDraft"
-          >
-            Guardar Borrador
-          </button>
-        </div>
+        <OperationGuard mode="hide">
+          <div class="space-y-2 mt-6">
+            <button
+              type="button"
+              class="btn btn-block min-h-11 bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-sm border-0"
+              @click="$emit('completed')"
+            >
+              Siguiente Paso: Desembolsos
+            </button>
+            <button
+              type="button"
+              class="btn btn-block min-h-11 btn-outline border-base-300 hover:bg-base-200 text-base-content font-semibold rounded-lg text-sm"
+              @click="saveDraft"
+            >
+              Guardar Borrador
+            </button>
+          </div>
+        </OperationGuard>
       </div>
     </div>
 
+    <!-- Action Sheet Modal sin recorte para acciones de socio (reemplaza .dropdown-end recortado) -->
+    <Modal
+      :show="Boolean(actionSheetMember)"
+      :title="actionSheetMember ? `Acciones · ${actionSheetMember.name}` : 'Acciones'"
+      max-width="max-w-sm"
+      @close="actionSheetMember = null"
+    >
+      <div v-if="actionSheetMember" class="flex flex-col gap-2" data-test="step4-action-sheet">
+        <OperationGuard mode="hide">
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-transfer"
+            @click="handleActionSheetTransfer(actionSheetMember)"
+          >
+            <ArrowRight class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Transferir</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-loan-payment"
+            @click="handleActionSheetLoanPayment(actionSheetMember)"
+          >
+            <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Pago Crédito (Acciones)</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-cash-payment"
+            @click="handleActionSheetCashPayment(actionSheetMember)"
+          >
+            <HandCash class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Abono Efectivo</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-modify"
+            @click="handleActionSheetModification(actionSheetMember)"
+          >
+            <EditPencil class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Modificar Acciones</span>
+          </button>
+        </OperationGuard>
+        <button
+          v-if="getMemberOperationsCount(actionSheetMember.id) > 0"
+          type="button"
+          class="btn btn-outline min-h-11 justify-start gap-2.5"
+          data-test="step4-action-details"
+          @click="handleActionSheetDetails(actionSheetMember)"
+        >
+          <Eye class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+          <span>Ver Detalles</span>
+        </button>
+      </div>
+    </Modal>
+
     <!-- Modales con DaisyUI -->
     <!-- Modal de Transferencia -->
-    <dialog v-if="stockModification.showTransferModal.value" class="modal modal-open">
-      <div class="modal-box max-w-2xl rounded-xl relative overflow-visible">
-        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="stockModification.closeTransferModal()" aria-label="Cerrar modal">✕</button>
-        <h3 class="font-bold text-xl mb-4 text-center">Transferir Acciones</h3>
-        
+    <dialog v-if="stockModification.showTransferModal.value" class="modal modal-bottom sm:modal-middle modal-open">
+      <div class="modal-box w-full sm:w-11/12 max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl relative">
+        <button
+          type="button"
+          class="btn btn-ghost btn-circle min-h-11 min-w-11 absolute right-2 top-2"
+          @click="stockModification.closeTransferModal()"
+          aria-label="Cerrar modal"
+        >
+          ✕
+        </button>
+        <h3 class="font-bold text-xl mb-4 text-center pr-10">Transferir Acciones</h3>
+
         <div class="space-y-4">
           <!-- Socio origen (Solo lectura) -->
           <div class="form-control">
@@ -490,14 +625,14 @@
             <label class="label">
               <span class="label-text font-semibold">Seleccionar acción a transferir</span>
             </label>
-            <select 
-              v-model="stockModification.transferForm.value.transferSubscriptionId" 
+            <select
+              v-model="stockModification.transferForm.value.transferSubscriptionId"
               class="select select-bordered w-full"
             >
               <option value="">Seleccione una acción</option>
-              <option 
-                v-for="sub in stockModification.memberSubscriptions.value" 
-                :key="sub.id" 
+              <option
+                v-for="sub in stockModification.memberSubscriptions.value"
+                :key="sub.id"
                 :value="sub.id"
               >
                 {{ sub.stock?.type || 'Acción' }} - {{ sub.quantity }} unidades disponibles (Valor: {{ formatCurrency(sub.stock?.value || 0) }})
@@ -507,15 +642,15 @@
               Este socio no posee acciones disponibles.
             </div>
           </div>
-          
+
           <!-- Cantidad a transferir -->
           <div v-if="stockModification.transferForm.value.transferSubscriptionId" class="form-control">
             <label class="label">
               <span class="label-text font-semibold">Cantidad a transferir</span>
             </label>
-            <input 
-              type="number" 
-              v-model.number="stockModification.transferForm.value.transferQuantity" 
+            <input
+              type="number"
+              v-model.number="stockModification.transferForm.value.transferQuantity"
               class="input input-bordered w-full font-mono text-right"
               :max="selectedSubscription?.quantity || 0"
               min="1"
@@ -524,14 +659,14 @@
               <span class="label-text-alt text-base-content/60">Máximo disponible: {{ selectedSubscription?.quantity || 0 }} unidades</span>
             </label>
           </div>
-          
+
           <!-- Selección del socio destino -->
           <div v-if="stockModification.transferForm.value.transferQuantity && stockModification.transferForm.value.transferQuantity > 0" class="form-control">
             <label class="label">
               <span class="label-text font-semibold">Transferir a (Socio destino)</span>
             </label>
-            <select 
-              v-model="stockModification.transferForm.value.toMemberId" 
+            <select
+              v-model="stockModification.transferForm.value.toMemberId"
               class="select select-bordered w-full"
             >
               <option value="">Seleccione un socio destino</option>
@@ -541,11 +676,12 @@
             </select>
           </div>
         </div>
-        
-        <div class="modal-action flex justify-end gap-2 mt-6">
-          <button class="btn btn-ghost rounded-lg" @click="stockModification.closeTransferModal()">Cancelar</button>
-          <button 
-            class="btn btn-primary bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold" 
+
+        <div class="modal-action flex flex-wrap justify-end gap-2 mt-6">
+          <button type="button" class="btn btn-ghost min-h-11 rounded-lg" @click="stockModification.closeTransferModal()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary min-h-11 bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold"
             @click="prepareTransferReceipt"
             :disabled="!isTransferFormValid"
           >
@@ -559,11 +695,18 @@
     </dialog>
 
     <!-- Modal de Pago de Crédito con Acciones -->
-    <dialog v-if="stockModification.showLoanPaymentModal.value" class="modal modal-open">
-      <div class="modal-box max-w-2xl rounded-xl relative overflow-visible">
-        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="stockModification.closeLoanPaymentModal()" aria-label="Cerrar modal">✕</button>
-        <h3 class="font-bold text-xl mb-4 text-center">Usar Acciones para Pago de Créditos</h3>
-        
+    <dialog v-if="stockModification.showLoanPaymentModal.value" class="modal modal-bottom sm:modal-middle modal-open">
+      <div class="modal-box w-full sm:w-11/12 max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl relative">
+        <button
+          type="button"
+          class="btn btn-ghost btn-circle min-h-11 min-w-11 absolute right-2 top-2"
+          @click="stockModification.closeLoanPaymentModal()"
+          aria-label="Cerrar modal"
+        >
+          ✕
+        </button>
+        <h3 class="font-bold text-xl mb-4 text-center pr-10">Usar Acciones para Pago de Créditos</h3>
+
         <div class="space-y-4">
           <!-- Socio (Solo lectura) -->
           <div class="form-control">
@@ -578,14 +721,14 @@
             <label class="label">
               <span class="label-text font-semibold">Seleccionar acción a usar</span>
             </label>
-            <select 
-              v-model="stockModification.loanPaymentForm.value.loanPaymentSubscriptionId" 
+            <select
+              v-model="stockModification.loanPaymentForm.value.loanPaymentSubscriptionId"
               class="select select-bordered w-full"
             >
               <option value="">Seleccione una acción</option>
-              <option 
-                v-for="sub in stockModification.memberSubscriptions.value" 
-                :key="sub.id" 
+              <option
+                v-for="sub in stockModification.memberSubscriptions.value"
+                :key="sub.id"
                 :value="sub.id"
               >
                 {{ sub.stock?.type || 'Acción' }} - {{ sub.quantity }} unidades disponibles (Valor: {{ formatCurrency(sub.stock?.value || 0) }})
@@ -595,15 +738,15 @@
               Este socio no posee acciones disponibles.
             </div>
           </div>
-          
+
           <!-- Cantidad a usar -->
           <div v-if="stockModification.loanPaymentForm.value.loanPaymentSubscriptionId" class="form-control">
             <label class="label">
               <span class="label-text font-semibold">Cantidad a usar</span>
             </label>
-            <input 
-              type="number" 
-              v-model.number="stockModification.loanPaymentForm.value.loanPaymentQuantity" 
+            <input
+              type="number"
+              v-model.number="stockModification.loanPaymentForm.value.loanPaymentQuantity"
               class="input input-bordered w-full font-mono text-right"
               :max="selectedSubscriptionForLoan?.quantity || 0"
               min="1"
@@ -612,14 +755,14 @@
               <span class="label-text-alt text-base-content/60">Máximo disponible: {{ selectedSubscriptionForLoan?.quantity || 0 }} unidades</span>
             </label>
           </div>
-          
+
           <!-- Selección del crédito -->
           <div v-if="stockModification.loanPaymentForm.value.loanPaymentQuantity && stockModification.loanPaymentForm.value.loanPaymentQuantity > 0" class="form-control">
             <label class="label">
               <span class="label-text font-semibold">Aplicar al crédito del socio</span>
             </label>
-            <select 
-              v-model="stockModification.loanPaymentForm.value.loanId" 
+            <select
+              v-model="stockModification.loanPaymentForm.value.loanId"
               class="select select-bordered w-full"
             >
               <option value="">Seleccione un crédito pendiente</option>
@@ -632,11 +775,12 @@
             </div>
           </div>
         </div>
-        
-        <div class="modal-action flex justify-end gap-2 mt-6">
-          <button class="btn btn-ghost rounded-lg" @click="stockModification.closeLoanPaymentModal()">Cancelar</button>
-          <button 
-            class="btn btn-primary bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold" 
+
+        <div class="modal-action flex flex-wrap justify-end gap-2 mt-6">
+          <button type="button" class="btn btn-ghost min-h-11 rounded-lg" @click="stockModification.closeLoanPaymentModal()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary min-h-11 bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold"
             @click="prepareLoanPaymentReceipt"
             :disabled="!isLoanPaymentFormValid"
           >
@@ -650,11 +794,18 @@
     </dialog>
 
     <!-- Modal de Pago de Crédito con Efectivo -->
-    <dialog v-if="stockModification.showCashLoanPaymentModal.value" class="modal modal-open">
-      <div class="modal-box max-w-2xl rounded-xl relative overflow-visible">
-        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="stockModification.closeCashLoanPaymentModal()" aria-label="Cerrar modal">✕</button>
-        <h3 class="font-bold text-xl mb-4 text-center">Abonar a Crédito con Efectivo</h3>
-        
+    <dialog v-if="stockModification.showCashLoanPaymentModal.value" class="modal modal-bottom sm:modal-middle modal-open">
+      <div class="modal-box w-full sm:w-11/12 max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl relative">
+        <button
+          type="button"
+          class="btn btn-ghost btn-circle min-h-11 min-w-11 absolute right-2 top-2"
+          @click="stockModification.closeCashLoanPaymentModal()"
+          aria-label="Cerrar modal"
+        >
+          ✕
+        </button>
+        <h3 class="font-bold text-xl mb-4 text-center pr-10">Abonar a Crédito con Efectivo</h3>
+
         <div class="space-y-4">
           <!-- Socio (Solo lectura) -->
           <div class="form-control">
@@ -669,8 +820,8 @@
             <label class="label">
               <span class="label-text font-semibold">Seleccionar crédito a abonar</span>
             </label>
-            <select 
-              v-model="stockModification.cashLoanPaymentForm.value.loanId" 
+            <select
+              v-model="stockModification.cashLoanPaymentForm.value.loanId"
               class="select select-bordered w-full"
             >
               <option value="">Seleccione un crédito pendiente</option>
@@ -682,15 +833,15 @@
               Este socio no posee créditos pendientes con saldo activo.
             </div>
           </div>
-          
+
           <!-- Cantidad a usar -->
           <div v-if="stockModification.cashLoanPaymentForm.value.loanId" class="form-control">
             <label class="label">
               <span class="label-text font-semibold">Monto a abonar ($)</span>
             </label>
-            <input 
-              type="number" 
-              v-model.number="stockModification.cashLoanPaymentForm.value.amount" 
+            <input
+              type="number"
+              v-model.number="stockModification.cashLoanPaymentForm.value.amount"
               class="input input-bordered w-full font-mono text-right"
               :max="selectedLoanForCashPayment?.outstanding_balance || 0"
               min="1"
@@ -700,11 +851,12 @@
             </label>
           </div>
         </div>
-        
-        <div class="modal-action flex justify-end gap-2 mt-6">
-          <button class="btn btn-ghost rounded-lg" @click="stockModification.closeCashLoanPaymentModal()">Cancelar</button>
-          <button 
-            class="btn btn-primary bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold" 
+
+        <div class="modal-action flex flex-wrap justify-end gap-2 mt-6">
+          <button type="button" class="btn btn-ghost min-h-11 rounded-lg" @click="stockModification.closeCashLoanPaymentModal()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary min-h-11 bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold"
             @click="prepareCashLoanPaymentReceipt"
             :disabled="!isCashLoanPaymentFormValid"
           >
@@ -718,11 +870,18 @@
     </dialog>
 
     <!-- Modal de Modificación de Acciones -->
-    <dialog v-if="stockModification.showModificationModal.value" class="modal modal-open">
-      <div class="modal-box max-w-4xl rounded-xl relative overflow-visible">
-        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" @click="stockModification.closeModificationModal()" aria-label="Cerrar modal">✕</button>
-        <h3 class="font-bold text-xl mb-4 text-center">Modificar Acciones</h3>
-        
+    <dialog v-if="stockModification.showModificationModal.value" class="modal modal-bottom sm:modal-middle modal-open">
+      <div class="modal-box w-full sm:w-11/12 max-w-4xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl relative">
+        <button
+          type="button"
+          class="btn btn-ghost btn-circle min-h-11 min-w-11 absolute right-2 top-2"
+          @click="stockModification.closeModificationModal()"
+          aria-label="Cerrar modal"
+        >
+          ✕
+        </button>
+        <h3 class="font-bold text-xl mb-4 text-center pr-10">Modificar Acciones</h3>
+
         <div class="space-y-6">
           <!-- Socio (Solo lectura) -->
           <div class="form-control max-w-md mx-auto">
@@ -732,7 +891,7 @@
             <input :value="selectedMemberName" type="text" class="input input-bordered w-full" disabled />
           </div>
 
-          <div v-if="stockModification.modificationForm.value.memberId" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div v-if="stockModification.modificationForm.value.memberId" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             <!-- Acciones origen -->
             <div class="bg-base-200 p-4 rounded-xl">
               <h4 class="font-semibold mb-2 text-error flex items-center gap-1">
@@ -743,14 +902,14 @@
                   <label class="label">
                     <span class="label-text font-medium">Tipo de acción</span>
                   </label>
-                  <select 
-                    v-model="stockModification.modificationForm.value.fromSubscriptionId" 
+                  <select
+                    v-model="stockModification.modificationForm.value.fromSubscriptionId"
                     class="select select-bordered w-full"
                   >
                     <option value="">Seleccione una acción</option>
-                    <option 
-                      v-for="sub in stockModification.memberSubscriptions.value" 
-                      :key="sub.id" 
+                    <option
+                      v-for="sub in stockModification.memberSubscriptions.value"
+                      :key="sub.id"
                       :value="sub.id"
                     >
                       {{ sub.stock?.type || 'Acción' }} - {{ sub.quantity }} disponibles (Valor: {{ formatCurrency(sub.stock?.value || 0) }})
@@ -760,14 +919,14 @@
                     Este socio no posee acciones para entregar.
                   </div>
                 </div>
-                
+
                 <div v-if="stockModification.modificationForm.value.fromSubscriptionId" class="form-control">
                   <label class="label">
                     <span class="label-text font-medium">Cantidad</span>
                   </label>
-                  <input 
-                    type="number" 
-                    v-model.number="stockModification.modificationForm.value.fromQuantity" 
+                  <input
+                    type="number"
+                    v-model.number="stockModification.modificationForm.value.fromQuantity"
                     class="input input-bordered w-full font-mono text-right"
                     :max="selectedFromSubscription?.quantity || 0"
                     min="1"
@@ -776,14 +935,14 @@
                     <span class="label-text-alt text-base-content/60">Máximo disponible: {{ selectedFromSubscription?.quantity || 0 }}</span>
                   </label>
                 </div>
-                
-                <div v-if="stockModification.modificationForm.value.fromQuantity && stockModification.modificationForm.value.fromQuantity > 0" class="bg-base-300/50 p-3 rounded-lg flex justify-between items-center">
+
+                <div v-if="stockModification.modificationForm.value.fromQuantity && stockModification.modificationForm.value.fromQuantity > 0" class="bg-base-300/50 p-3 rounded-lg flex justify-between items-center gap-2">
                   <span class="font-semibold text-xs text-base-content/75">Valor total a entregar:</span>
-                  <span class="font-mono text-sm font-bold text-error">{{ formatCurrency(fromTotalValue) }}</span>
+                  <span class="font-mono text-sm font-bold text-error tabular-nums">{{ formatCurrency(fromTotalValue) }}</span>
                 </div>
               </div>
             </div>
-            
+
             <!-- Acciones destino -->
             <div class="bg-base-200 p-4 rounded-xl">
               <h4 class="font-semibold mb-2 text-success flex items-center gap-1">
@@ -794,8 +953,8 @@
                   <label class="label">
                     <span class="label-text font-medium">Tipo de acción</span>
                   </label>
-                  <select 
-                    v-model="stockModification.modificationForm.value.toStockId" 
+                  <select
+                    v-model="stockModification.modificationForm.value.toStockId"
                     class="select select-bordered w-full"
                   >
                     <option value="">Seleccione una acción</option>
@@ -804,43 +963,43 @@
                     </option>
                   </select>
                 </div>
-                
+
                 <div v-if="stockModification.modificationForm.value.toStockId" class="form-control">
                   <label class="label">
                     <span class="label-text font-medium">Cantidad</span>
                   </label>
-                  <input 
-                    type="number" 
-                    v-model.number="stockModification.modificationForm.value.toQuantity" 
+                  <input
+                    type="number"
+                    v-model.number="stockModification.modificationForm.value.toQuantity"
                     class="input input-bordered w-full font-mono text-right"
                     min="1"
                   >
                 </div>
-                
-                <div v-if="stockModification.modificationForm.value.toQuantity && stockModification.modificationForm.value.toQuantity > 0" class="bg-base-300/50 p-3 rounded-lg flex justify-between items-center">
+
+                <div v-if="stockModification.modificationForm.value.toQuantity && stockModification.modificationForm.value.toQuantity > 0" class="bg-base-300/50 p-3 rounded-lg flex justify-between items-center gap-2">
                   <span class="font-semibold text-xs text-base-content/75">Valor total a recibir:</span>
-                  <span class="font-mono text-sm font-bold text-success">{{ formatCurrency(toTotalValue) }}</span>
+                  <span class="font-mono text-sm font-bold text-success tabular-nums">{{ formatCurrency(toTotalValue) }}</span>
                 </div>
               </div>
             </div>
           </div>
-          
+
           <!-- Cálculo de diferencia -->
           <div v-if="stockModification.modificationForm.value.fromQuantity && stockModification.modificationForm.value.fromQuantity > 0 && stockModification.modificationForm.value.toQuantity && stockModification.modificationForm.value.toQuantity > 0" class="bg-base-200 p-4 rounded-xl">
             <h4 class="font-semibold mb-2">Diferencia</h4>
-            <div class="flex items-center justify-between mb-4">
-              <span class="text-lg">{{ modificationDifference >= 0 ? 'A favor del socio:' : 'Debe pagar:' }}</span>
-              <span class="font-mono text-2xl font-bold" :class="modificationDifference >= 0 ? 'text-success' : 'text-error'">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <span class="text-base sm:text-lg">{{ modificationDifference >= 0 ? 'A favor del socio:' : 'Debe pagar:' }}</span>
+              <span class="font-mono text-xl sm:text-2xl font-bold tabular-nums" :class="modificationDifference >= 0 ? 'text-success' : 'text-error'">
                 {{ modificationDifference >= 0 ? '+' : '-' }}{{ formatCurrency(Math.abs(modificationDifference)) }}
               </span>
             </div>
-            
+
             <div class="form-control">
               <label class="label">
                 <span class="label-text font-semibold">Manejo de la diferencia</span>
               </label>
-              <select 
-                v-model="stockModification.modificationForm.value.differenceHandling" 
+              <select
+                v-model="stockModification.modificationForm.value.differenceHandling"
                 class="select select-bordered w-full"
               >
                 <option value="">Seleccione cómo manejar la diferencia</option>
@@ -850,13 +1009,13 @@
                 <option v-if="modificationDifference < 0" value="credit">Financiar con crédito</option>
               </select>
             </div>
-            
+
             <div v-if="stockModification.modificationForm.value.differenceHandling === 'credit'" class="form-control mt-2">
               <label class="label">
                 <span class="label-text font-semibold">{{ modificationDifference > 0 ? 'Crédito a abonar' : 'Crear nuevo crédito' }}</span>
               </label>
-              <select 
-                v-model="stockModification.modificationForm.value.targetLoanId" 
+              <select
+                v-model="stockModification.modificationForm.value.targetLoanId"
                 class="select select-bordered w-full"
               >
                 <option value="">{{ modificationDifference > 0 ? 'Seleccione un crédito' : 'Seleccione tipo de crédito' }}</option>
@@ -871,11 +1030,12 @@
             </div>
           </div>
         </div>
-        
-        <div class="modal-action flex justify-end gap-2 mt-6">
-          <button class="btn btn-ghost rounded-lg" @click="stockModification.closeModificationModal()">Cancelar</button>
-          <button 
-            class="btn btn-primary bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold" 
+
+        <div class="modal-action flex flex-wrap justify-end gap-2 mt-6">
+          <button type="button" class="btn btn-ghost min-h-11 rounded-lg" @click="stockModification.closeModificationModal()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary min-h-11 bg-teal-700 hover:bg-teal-800 border-0 rounded-lg text-white font-semibold"
             @click="prepareModificationReceipt"
             :disabled="!isModificationFormValid"
           >
@@ -906,7 +1066,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { Search, InfoCircle, WarningTriangle, ArrowRight, Coins, HandCash, EditPencil, Eye } from 'iconoir-vue/regular'
+import { Search, InfoCircle, WarningTriangle, ArrowRight, Coins, HandCash, EditPencil, Eye, MoreVert } from 'iconoir-vue/regular'
 import { useActiveMeetingStore } from '../../stores/activeMeeting'
 import { useStockModification } from '../../composables/useStockModification'
 import { usePaymentCollection } from '../../composables/usePaymentCollection'
@@ -914,6 +1074,8 @@ import { useMemberSelection } from '../../composables/useMemberSelection'
 import { usePrintReceipt } from '@/shared/composables/usePrintReceipt'
 import type { Member } from '@/api/members.api'
 import type { Operation } from '@/api/meetings.api'
+import Modal from '@/shared/components/Modal.vue'
+import OperationGuard from '@/shared/components/OperationGuard.vue'
 import OperationDetails from '@/shared/components/OperationDetails.vue'
 import PrintReceiptModal from '@/shared/components/PrintReceiptModal.vue'
 import CopyOnDblClickNumber from '@/shared/components/CopyOnDblClickNumber.vue'
@@ -937,9 +1099,39 @@ const memberError = computed(() => memberSelection.error.value || stockModificat
 const membersList = computed(() => memberSelection.members.value)
 
 const selectedMember = ref<Member | null>(null)
+const actionSheetMember = ref<Member | null>(null)
 const selectedMemberName = computed(() => selectedMember.value?.name || '')
 const purchaseTotal = ref(0)
-const viewedOperations = ref<any[] | null>(null)
+const viewedOperations = ref<Operation[] | null>(null)
+
+function openActionSheet(member: Member) {
+  actionSheetMember.value = member
+}
+
+async function handleActionSheetTransfer(member: Member) {
+  actionSheetMember.value = null
+  await openTransferModalWrapper(member)
+}
+
+async function handleActionSheetLoanPayment(member: Member) {
+  actionSheetMember.value = null
+  await openLoanPaymentModalWrapper(member)
+}
+
+async function handleActionSheetCashPayment(member: Member) {
+  actionSheetMember.value = null
+  await openCashLoanPaymentModalWrapper(member)
+}
+
+async function handleActionSheetModification(member: Member) {
+  actionSheetMember.value = null
+  await openModificationModalWrapper(member)
+}
+
+function handleActionSheetDetails(member: Member) {
+  actionSheetMember.value = null
+  showMemberOperationsDetail(member)
+}
 
 const printReceipt = usePrintReceipt(
   selectedMember,

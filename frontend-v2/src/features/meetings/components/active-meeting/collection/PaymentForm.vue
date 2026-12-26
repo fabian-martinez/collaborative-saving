@@ -77,11 +77,12 @@
               <div
                 class="hidden md:block grow border-b border-dotted border-base-200 mx-2"
               ></div>
-              <div class="shrink-0 flex items-center gap-1.5">
+              <div class="shrink-0 flex items-center gap-2">
                 <button
                   type="button"
                   @click="$emit('edit-payment', due.originalIndex)"
-                  class="btn btn-ghost btn-xs no-print text-[10px] h-auto min-h-0 py-0.5 px-1 bg-base-200 hover:bg-base-300 rounded font-semibold"
+                  class="btn btn-ghost btn-sm min-h-11 px-3 no-print text-xs bg-base-200 hover:bg-base-300 rounded-lg font-semibold"
+                  data-test="payment-form-edit-loan-btn"
                 >
                   Editar
                 </button>
@@ -134,7 +135,7 @@
             <button
               type="button"
               @click="$emit('add-fine')"
-              class="btn btn-xs btn-outline btn-accent no-print rounded font-semibold"
+              class="btn btn-sm btn-outline btn-accent min-h-11 no-print rounded-lg font-semibold"
             >
               + Otro pago
             </button>
@@ -143,7 +144,7 @@
             <div
               v-for="due in otherDues"
               :key="due.originalIndex"
-              class="flex items-baseline py-1 gap-2"
+              class="flex flex-wrap items-center justify-between py-1.5 gap-2"
             >
               <p
                 class="font-semibold text-xs flex-1 min-w-0 wrap-break-word"
@@ -153,20 +154,22 @@
               <div
                 class="hidden md:block grow border-b border-dotted border-base-200 mx-2"
               ></div>
-              <div class="shrink-0 flex items-center gap-1.5">
-                <div class="flex gap-1">
+              <div class="shrink-0 flex items-center gap-2">
+                <div class="flex gap-1.5">
                   <template v-if="due.type === 'fee'">
                     <button
                       type="button"
                       @click="$emit('edit-payment', due.originalIndex)"
-                      class="btn btn-ghost btn-xs no-print text-[10px] h-auto min-h-0 py-0.5 px-1 bg-base-200 hover:bg-base-300 rounded font-semibold"
+                      class="btn btn-ghost btn-sm min-h-11 px-3 no-print text-xs bg-base-200 hover:bg-base-300 rounded-lg font-semibold"
+                      data-test="payment-form-edit-fee-btn"
                     >
                       Editar
                     </button>
                     <button
                       type="button"
                       @click="$emit('delete-payment', due.originalIndex)"
-                      class="btn btn-ghost btn-xs text-error no-print text-[10px] h-auto min-h-0 py-0.5 px-1 bg-red-50 hover:bg-red-100 rounded font-semibold"
+                      class="btn btn-ghost btn-sm min-h-11 px-3 text-error no-print text-xs bg-red-50 hover:bg-red-100 rounded-lg font-semibold"
+                      data-test="payment-form-delete-fee-btn"
                     >
                       Borrar
                     </button>
@@ -196,7 +199,7 @@
             <button
               type="button"
               @click="$emit('add-novelty')"
-              class="btn btn-xs btn-outline btn-error no-print rounded font-semibold"
+              class="btn btn-sm btn-outline btn-error min-h-11 no-print rounded-lg font-semibold"
             >
               + Novedad
             </button>
@@ -205,7 +208,7 @@
             <div
               v-for="(novelty, idx) in noveltyPayments"
               :key="idx"
-              class="flex items-baseline py-1 text-error gap-2"
+              class="flex flex-wrap items-center justify-between py-1.5 text-error gap-2"
             >
               <div class="flex-1 min-w-0">
                 <p class="font-semibold text-xs wrap-break-word">
@@ -227,11 +230,12 @@
               <div
                 class="hidden md:block grow border-b border-dotted border-error/30 mx-2"
               ></div>
-              <div class="shrink-0 flex items-center gap-1.5">
+              <div class="shrink-0 flex items-center gap-2">
                 <button
                   type="button"
                   @click="$emit('delete-novelty', idx)"
-                  class="btn btn-ghost btn-xs text-error no-print text-[10px] h-auto min-h-0 py-0.5 px-1 bg-red-50 hover:bg-red-100 rounded font-semibold"
+                  class="btn btn-ghost btn-sm min-h-11 px-3 text-error no-print text-xs bg-red-50 hover:bg-red-100 rounded-lg font-semibold"
+                  data-test="payment-form-delete-novelty-btn"
                 >
                   Borrar
                 </button>
@@ -288,10 +292,10 @@
           </div>
         </div>
 
-        <div class="mt-4 flex justify-end gap-2.5 no-print">
+        <div class="mt-4 flex flex-col-reverse sm:flex-row justify-end gap-2.5 no-print">
           <button
             type="button"
-            class="btn btn-outline btn-sm font-semibold rounded-lg"
+            class="btn btn-outline min-h-11 font-semibold rounded-lg"
             @click="$emit('print')"
             :disabled="payments.length === 0"
           >
@@ -303,7 +307,7 @@
 
           <button
             type="submit"
-            class="btn btn-success btn-sm font-semibold rounded-lg text-white"
+            class="btn btn-success min-h-11 font-semibold rounded-lg text-white"
             :disabled="isSubmitting || payments.length === 0"
           >
             <span v-if="isSubmitting" class="loading loading-spinner loading-xs"></span>

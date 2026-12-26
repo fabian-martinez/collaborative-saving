@@ -1,29 +1,34 @@
 <template>
-  <div class="h-full flex flex-col min-h-0 overflow-hidden">
+  <div class="lg:h-full flex flex-col min-h-0 lg:overflow-hidden min-w-0">
     <!-- Loading State -->
     <div v-if="status === 'loading'" class="flex justify-center items-center py-12 flex-1">
       <span class="loading loading-spinner loading-lg text-teal-700"></span>
     </div>
 
     <!-- Error State -->
-    <div v-if="status === 'error'" role="alert" class="alert alert-error mb-4 shadow-sm flex-shrink-0">
-      <WarningTriangle class="h-6 w-6 shrink-0" />
-      <div>
+    <div v-if="status === 'error'" role="alert" class="alert alert-error mb-4 shadow-sm shrink-0">
+      <WarningTriangle class="h-6 w-6 shrink-0" aria-hidden="true" />
+      <div class="min-w-0">
         <h3 class="font-bold text-sm">Error al Cargar la Previsualización</h3>
-        <div class="text-xs">{{ errorMessage }}</div>
+        <div class="text-xs break-words">{{ errorMessage }}</div>
       </div>
-      <button class="btn btn-xs btn-outline rounded-lg" @click="fetchPreview">Reintentar</button>
+      <button type="button" class="btn btn-sm min-h-11 btn-outline rounded-lg shrink-0" @click="fetchPreview">
+        Reintentar
+      </button>
     </div>
 
     <!-- Success State: Display Two-Column Layout -->
-    <div v-if="status === 'success' && previewData" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
+    <div
+      v-if="status === 'success' && previewData"
+      class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-stretch flex-1 min-h-0 lg:overflow-hidden min-w-0"
+    >
       <!-- Panel Izquierdo (Workspace Principal) - 8 Columnas -->
-      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 overflow-hidden">
-        <div class="space-y-3.5 flex-1 flex flex-col min-h-0 overflow-hidden">
+      <div class="lg:col-span-8 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 lg:overflow-hidden min-w-0">
+        <div class="space-y-3.5 flex-1 flex flex-col min-h-0 lg:overflow-hidden min-w-0">
           <!-- Title & Subtitle -->
-          <div class="flex-shrink-0">
+          <div class="shrink-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-base font-bold text-base-content">Cálculo de Revalorización (Paso 2)</h2>
+              <h2 class="text-base sm:text-lg font-bold text-base-content">Cálculo de Revalorización (Paso 2)</h2>
               <span
                 v-if="isExecuted"
                 class="badge badge-success badge-sm font-semibold"
@@ -44,7 +49,7 @@
           <div
             v-if="isExecuted"
             role="status"
-            class="alert alert-success alert-soft py-2 px-3 text-xs flex-shrink-0"
+            class="alert alert-success alert-soft py-2 px-3 text-xs shrink-0"
           >
             <span>
               <strong>Revalorización confirmada:</strong> estos cálculos corresponden al snapshot congelado de las acciones en el fondo
@@ -53,50 +58,61 @@
           </div>
 
           <!-- Summary Cards -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-shrink-0">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
             <!-- Capital Social Inicial -->
-            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center">
+            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center min-w-0">
               <span class="text-[10px] font-bold text-base-content/50 uppercase tracking-wider block">Capital Social Inicial</span>
-              <span class="text-base font-extrabold text-base-content mt-1 block">
+              <span class="text-base font-extrabold text-base-content mt-1 block tabular-nums truncate">
                 {{ formatCurrency(initialCapital) }}
               </span>
             </div>
             <!-- Intereses de Préstamos -->
-            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center">
+            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center min-w-0">
               <span class="text-[10px] font-bold text-base-content/50 uppercase tracking-wider block">Intereses de Préstamos</span>
-              <span class="text-base font-extrabold text-emerald-600 mt-1 block">
+              <span class="text-base font-extrabold text-emerald-600 mt-1 block tabular-nums truncate">
                 +{{ formatCurrency(previewData.total_interest) }}
               </span>
             </div>
             <!-- Nuevo Valor Calculado -->
-            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center">
+            <div class="bg-base-200/30 border border-base-200/50 rounded-xl p-3 flex flex-col justify-center min-w-0">
               <span class="text-[10px] font-bold text-base-content/50 uppercase tracking-wider block">Nuevo Valor Calculado</span>
-              <span class="text-base font-extrabold text-teal-700 mt-1 block font-mono">
+              <span class="text-base font-extrabold text-teal-700 mt-1 block font-mono tabular-nums truncate">
                 {{ formatCurrency(calculatedNewValue) }}
               </span>
             </div>
           </div>
 
-          <!-- Execute Button -->
-          <button
-            class="btn btn-block bg-teal-850 hover:bg-teal-900 text-white font-semibold rounded-lg text-xs border-0 py-2.5 flex-shrink-0 mt-1"
-            @click="execute"
-            :disabled="isExecuting || isExecuted"
-          >
-            <span v-if="isExecuting" class="loading loading-spinner loading-xs"></span>
-            <span v-else>{{ isExecuted ? 'Revalorización Ejecutada (Snapshot Guardado)' : 'Confirmar y Ejecutar Revalorización' }}</span>
-          </button>
+          <!-- Execute Button (Guarded on Mobile + Confirmation Modal on iPad/Desktop) -->
+          <div class="shrink-0">
+            <OperationGuard operation-name="Ejecutar revalorización" mode="replace" compact>
+              <button
+                type="button"
+                class="btn btn-block min-h-11 bg-teal-850 hover:bg-teal-900 text-white font-semibold rounded-lg text-xs sm:text-sm border-0 shrink-0 mt-1"
+                :disabled="isExecuting || isExecuted"
+                data-test="revaluation-execute-trigger"
+                @click="openConfirmModal"
+              >
+                <span v-if="isExecuting" class="loading loading-spinner loading-xs"></span>
+                <span v-else>{{ isExecuted ? 'Revalorización Ejecutada (Snapshot Guardado)' : 'Confirmar y Ejecutar Revalorización' }}</span>
+              </button>
+            </OperationGuard>
+          </div>
 
-          <!-- Scrollable Detailed Table Section at the bottom -->
-          <div class="flex-1 overflow-auto border border-base-200 rounded-xl mt-3 min-h-0 bg-base-50/20 p-3">
-            <div class="flex items-center justify-between mb-2 border-b border-base-200 pb-1.5 flex-shrink-0">
+          <!-- Scrollable Detailed Table Section -->
+          <div class="flex-1 lg:overflow-auto border border-base-200 rounded-xl mt-2 min-h-0 bg-base-50/20 p-3 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 border-b border-base-200 pb-1.5 shrink-0">
               <h3 class="text-[10px] font-extrabold text-base-content/70 uppercase tracking-wider">Desglose de Cálculos</h3>
-              <span class="text-[9.5px] text-base-content/40 italic">Selecciona una fila para ver detalles a la derecha</span>
+              <span class="text-[10px] text-base-content/50 italic">Selecciona una fila para ver detalles</span>
             </div>
-            
-            <!-- Vista Desktop: Tabla completa -->
-            <div class="hidden md:block w-full">
-              <table class="table table-zebra table-compact w-full text-xs">
+
+            <!-- Vista iPad/Desktop: Tabla con scroll horizontal seguro -->
+            <div
+              class="hidden md:block w-full overflow-x-auto"
+              role="region"
+              tabindex="0"
+              aria-label="Desglose de cálculos de revalorización"
+            >
+              <table class="table table-zebra table-compact w-full text-xs whitespace-nowrap">
                 <thead>
                   <tr class="bg-base-200/50 text-base-content/70">
                     <th class="py-2 px-3 font-bold text-[10px] uppercase tracking-wider">Tipo</th>
@@ -250,15 +266,16 @@
       </div>
 
       <!-- Panel Derecho (Sidebar de Impacto / Detalle de Acción) - 4 Columnas -->
-      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col h-full min-h-0 overflow-auto">
+      <div class="lg:col-span-4 card bg-base-100 border border-base-200 shadow-sm rounded-xl p-4 md:p-5 flex flex-col lg:h-full min-h-0 lg:overflow-auto min-w-0">
         <!-- Vista 1: Detalle de Acción Seleccionada -->
         <div v-if="selectedStockDetail" class="space-y-4 flex-grow flex flex-col min-h-0">
-          <div class="flex items-center justify-between border-b border-base-200 pb-3 mb-1.5 flex-shrink-0">
-            <button 
+          <div class="flex items-center justify-between border-b border-base-200 pb-3 mb-1.5 shrink-0">
+            <button
+              type="button"
               @click="selectedStockId = null"
-              class="btn btn-ghost btn-xs gap-1 text-base-content/60 hover:text-base-content font-semibold normal-case pl-0 bg-transparent hover:bg-transparent"
+              class="btn btn-ghost min-h-11 gap-1 text-base-content/60 hover:text-base-content font-semibold normal-case pl-0 bg-transparent hover:bg-transparent"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
               </svg>
               <span>Volver a Resumen</span>
@@ -276,31 +293,31 @@
 
             <!-- Metrics List -->
             <div class="space-y-2.5 p-3 bg-base-200/30 rounded-xl border border-base-200/50 text-xs">
-              <div class="flex justify-between items-baseline">
+              <div class="flex justify-between items-baseline gap-2">
                 <span class="text-base-content/60 font-medium">Acciones en el Grupo:</span>
                 <span class="font-bold text-base-content font-mono">{{ selectedStockDetail.total_shares.toLocaleString() }} uds.</span>
               </div>
-              <div class="flex justify-between items-baseline">
+              <div class="flex justify-between items-baseline gap-2">
                 <span class="text-base-content/60 font-medium">Valor Anterior:</span>
                 <span class="font-bold text-base-content font-mono">{{ formatCurrency(selectedStockDetail.previous_value) }}</span>
               </div>
-              <div class="flex justify-between items-baseline">
+              <div class="flex justify-between items-baseline gap-2">
                 <span class="text-base-content/60 font-medium">Crecimiento Unitario:</span>
                 <span class="font-bold text-emerald-600 font-mono">+{{ formatCurrency(selectedStockDetail.total_growth_per_share) }}</span>
               </div>
-              <div class="flex justify-between items-baseline">
+              <div class="flex justify-between items-baseline gap-2">
                 <span class="text-base-content/60 font-medium">Crecimiento Total Grupo:</span>
                 <span class="font-bold text-emerald-600 font-mono">+{{ formatCurrency(selectedStockDetail.total_growth_per_share * selectedStockDetail.total_shares) }}</span>
               </div>
-              <div class="flex justify-between items-baseline border-t border-base-200 pt-2 font-semibold text-teal-700">
+              <div class="flex justify-between items-baseline gap-2 border-t border-base-200 pt-2 font-semibold text-teal-700">
                 <span>Nuevo Valor Acción:</span>
                 <span class="font-mono font-extrabold text-sm">{{ formatCurrency(selectedStockDetail.new_value) }}</span>
               </div>
-              <div class="flex justify-between items-baseline">
+              <div class="flex justify-between items-baseline gap-2">
                 <span>Capital Social Final Grupo:</span>
                 <span class="font-mono font-extrabold text-sm">{{ formatCurrency(selectedStockDetail.new_value * selectedStockDetail.total_shares) }}</span>
               </div>
-              <div v-if="selectedStockDetail.dividends_generated && selectedStockDetail.dividends_generated > 0" class="flex justify-between items-baseline text-warning">
+              <div v-if="selectedStockDetail.dividends_generated && selectedStockDetail.dividends_generated > 0" class="flex justify-between items-baseline gap-2 text-warning">
                 <span>Dividendos Generados:</span>
                 <span class="font-mono font-bold">{{ formatCurrency(selectedStockDetail.dividends_generated) }}</span>
               </div>
@@ -320,56 +337,42 @@
 
         <!-- Vista 2: Resumen del Impacto y Proyección (Ninguna Acción Seleccionada) -->
         <div v-else class="space-y-4 flex-grow flex flex-col min-h-0">
-          <h3 class="text-sm font-bold text-base-content border-b border-base-200 pb-3 mb-2 flex-shrink-0">
+          <h3 class="text-sm font-bold text-base-content border-b border-base-200 pb-3 mb-2 shrink-0">
             Impacto y Proyección
           </h3>
 
           <!-- Metrics List -->
-          <div class="space-y-3.5 flex-shrink-0">
-            <div class="flex justify-between items-baseline text-xs">
+          <div class="space-y-3.5 shrink-0">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Total Acciones Grupo:</span>
-              <span class="font-bold text-base-content text-sm">{{ totalShares.toLocaleString() }} Acciones</span>
+              <span class="font-bold text-base-content text-sm tabular-nums">{{ totalShares.toLocaleString() }} Acciones</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Incremento de Capital:</span>
-              <span class="font-bold text-emerald-600 text-sm">+{{ formatCurrency(previewData.total_interest) }}</span>
+              <span class="font-bold text-emerald-600 text-sm tabular-nums">+{{ formatCurrency(previewData.total_interest) }}</span>
             </div>
-            <div class="flex justify-between items-baseline text-xs">
+            <div class="flex justify-between items-baseline text-xs gap-2">
               <span class="text-base-content/60 font-medium">Rendimiento Periodo:</span>
-              <span class="font-bold text-emerald-600 text-sm">+{{ yieldPercent }}%</span>
+              <span class="font-bold text-emerald-600 text-sm tabular-nums">+{{ yieldPercent }}%</span>
             </div>
           </div>
 
           <!-- D3/SVG Line Chart Visual -->
-          <div class="py-4 flex-shrink-0 bg-base-50/50 rounded-xl border border-base-200/50 px-2">
-            <svg class="w-full h-24 overflow-visible" viewBox="0 0 300 80">
-              <!-- Grid lines (horizontal dotted lines) -->
+          <div class="py-4 shrink-0 bg-base-50/50 rounded-xl border border-base-200/50 px-2">
+            <svg class="w-full h-24 overflow-visible" viewBox="0 0 300 80" aria-hidden="true">
               <line x1="10" y1="20" x2="290" y2="20" class="stroke-base-200 stroke-1" stroke-dasharray="2,4" />
               <line x1="10" y1="50" x2="290" y2="50" class="stroke-base-200 stroke-1" stroke-dasharray="2,4" />
-              
-              <!-- Trend Line -->
-              <path
-                d="M 40,65 L 150,50 L 260,25"
-                fill="none"
-                class="stroke-teal-700 stroke-2"
-              />
-              
-              <!-- Points -->
-              <!-- Point 1 (R22) -->
+              <path d="M 40,65 L 150,50 L 260,25" fill="none" class="stroke-teal-700 stroke-2" />
               <circle cx="40" cy="65" r="4" class="fill-white stroke-teal-700 stroke-2" />
               <text x="40" y="77" class="text-[8px] fill-base-content/50 font-bold" text-anchor="middle">R22</text>
               <text x="40" y="55" class="text-[9px] fill-base-content/80 font-bold font-mono" text-anchor="middle">
                 ${{ (calculatedPreviousValue - 0.15).toFixed(2) }}
               </text>
-              
-              <!-- Point 2 (R23) -->
               <circle cx="150" cy="50" r="4" class="fill-white stroke-teal-700 stroke-2" />
               <text x="150" y="62" class="text-[8px] fill-base-content/50 font-bold" text-anchor="middle">R23</text>
               <text x="150" y="40" class="text-[9px] fill-base-content/80 font-bold font-mono" text-anchor="middle">
                 ${{ calculatedPreviousValue.toFixed(2) }}
               </text>
-              
-              <!-- Point 3 (R24) -->
               <circle cx="260" cy="25" r="4.5" class="fill-teal-700 stroke-white stroke-1.5" />
               <text x="260" y="37" class="text-[8px] fill-base-content/50 font-bold" text-anchor="middle">R24</text>
               <text x="260" y="15" class="text-[9.5px] fill-teal-700 font-extrabold font-mono" text-anchor="middle">
@@ -379,33 +382,93 @@
           </div>
 
           <!-- Info Box -->
-          <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-3.5 flex gap-2.5 text-xs leading-relaxed text-blue-800 flex-shrink-0">
-            <InfoCircle class="h-4.5 w-4.5 text-blue-600 shrink-0" />
+          <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-3.5 flex gap-2.5 text-xs leading-relaxed text-blue-800 shrink-0">
+            <InfoCircle class="h-4.5 w-4.5 text-blue-600 shrink-0" aria-hidden="true" />
             <p>
               Una vez aplicado el ajuste de valor, haz clic en <strong>'Siguiente Paso'</strong> para proceder con el Paso 3: Compra de Acciones.
             </p>
           </div>
 
           <!-- Actions buttons at the bottom -->
-          <div class="flex flex-col gap-2 pt-2 mt-auto flex-shrink-0">
-            <button
-              class="btn btn-block bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-xs border-0 py-2.5"
-              @click="goToNextStep"
-              :disabled="!isExecuted"
-            >
-              Siguiente Paso: Compra Acciones
-            </button>
-            <button
-              v-if="!isExecuted"
-              class="btn btn-block btn-outline border-base-300 hover:bg-base-200 hover:text-base-content text-xs font-semibold rounded-lg py-2.5"
-              @click="saveDraft"
-            >
-              Guardar Borrador
-            </button>
-          </div>
+          <OperationGuard operation-name="Avanzar desde revalorización" mode="hide">
+            <div class="flex flex-col gap-2 pt-2 mt-auto shrink-0">
+              <button
+                type="button"
+                class="btn btn-block min-h-11 bg-black hover:bg-neutral-800 text-white font-semibold rounded-lg text-xs sm:text-sm border-0"
+                @click="goToNextStep"
+                :disabled="!isExecuted"
+              >
+                Siguiente Paso: Compra Acciones
+              </button>
+              <button
+                v-if="!isExecuted"
+                type="button"
+                class="btn btn-block min-h-11 btn-outline border-base-300 hover:bg-base-200 hover:text-base-content text-xs sm:text-sm font-semibold rounded-lg"
+                @click="saveDraft"
+              >
+                Guardar Borrador
+              </button>
+            </div>
+          </OperationGuard>
         </div>
       </div>
     </div>
+
+    <!-- Modal de Confirmación Obligatoria para Revalorización (irreversible) -->
+    <Modal
+      :show="showConfirmModal"
+      title="Confirmar Revalorización de Acciones"
+      max-width="max-w-md"
+      @close="closeConfirmModal"
+    >
+      <div class="space-y-4">
+        <div class="flex items-start gap-3 rounded-box border border-warning/40 bg-warning/10 p-3.5 text-sm">
+          <WarningTriangle class="w-5 h-5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
+          <div class="space-y-1 min-w-0">
+            <p class="font-semibold text-on-surface">Esta operación es irreversible</p>
+            <p class="text-on-surface-variant text-xs leading-relaxed">
+              Al confirmar se generará un snapshot contable inmutable y se actualizará el valor oficial de las acciones del fondo con los intereses recaudados.
+            </p>
+          </div>
+        </div>
+
+        <div v-if="previewData" class="rounded-lg bg-base-200 p-3 text-xs space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <span class="text-on-surface-variant">Intereses a distribuir:</span>
+            <span class="font-bold font-mono text-emerald-600">+{{ formatCurrency(previewData.total_interest) }}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-on-surface-variant">Nuevo valor acción común:</span>
+            <span class="font-bold font-mono text-teal-700">{{ formatCurrency(calculatedNewValue) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 w-full">
+          <button
+            type="button"
+            class="btn btn-ghost min-h-11"
+            autofocus
+            :disabled="isExecuting"
+            data-test="revaluation-cancel-btn"
+            @click="closeConfirmModal"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary min-h-11 gap-2"
+            :disabled="isExecuting"
+            data-test="revaluation-confirm-btn"
+            @click="confirmAndExecute"
+          >
+            <span v-if="isExecuting" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+            {{ isExecuting ? 'Ejecutando...' : 'Confirmar Revaluación' }}
+          </button>
+        </div>
+      </template>
+    </Modal>
   </div>
 </template>
 
@@ -417,12 +480,15 @@ import { contributionsApi, type MandatoryContribution } from '@/api/contribution
 import { formatCurrency } from '@/shared/utils/formatters'
 import { WarningTriangle, InfoCircle } from 'iconoir-vue/regular'
 import { useToast } from '@/shared/composables/useToast'
+import Modal from '@/shared/components/Modal.vue'
+import OperationGuard from '@/shared/components/OperationGuard.vue'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 
 const toast = useToast()
 const status = ref<Status>('idle')
 const isExecuting = ref(false)
+const showConfirmModal = ref(false)
 const previewData = ref<RevaluationResponse | null>(null)
 const errorMessage = ref<string>('')
 const mandatoryContributions = ref<MandatoryContribution[]>([])
@@ -434,6 +500,20 @@ const store = useActiveMeetingStore()
 const emit = defineEmits<{
   completed: []
 }>()
+
+function openConfirmModal() {
+  showConfirmModal.value = true
+}
+
+function closeConfirmModal() {
+  if (isExecuting.value) return
+  showConfirmModal.value = false
+}
+
+async function confirmAndExecute() {
+  await execute()
+  showConfirmModal.value = false
+}
 
 // Computed Properties for Layout calculations
 const isExecuted = computed(() => {

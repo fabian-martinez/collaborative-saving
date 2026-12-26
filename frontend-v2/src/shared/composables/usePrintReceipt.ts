@@ -1,5 +1,8 @@
-import { ref, type Ref } from 'vue'
+import { ref, getCurrentScope, onScopeDispose, type Ref } from 'vue'
 import type { Member } from '@/api/members.api'
+
+export const PRINTING_RECEIPT_BODY_CLASS = 'is-printing-receipt'
+const FALLBACK_CLEANUP_MS = 5000
 
 export function usePrintReceipt(
   selectedMember: Ref<Member | null>,
@@ -8,6 +11,8 @@ export function usePrintReceipt(
   receiptId: string = 'payment-receipt-print'
 ) {
   const isPrintModalOpen = ref(false)
+  let activeCleanup: (() => void) | null = null
+  let renderTimer: ReturnType<typeof setTimeout> | null = null
 
   function openPrintModal() {
     isPrintModalOpen.value = true
@@ -17,11 +22,25 @@ export function usePrintReceipt(
     isPrintModalOpen.value = false
   }
 
+  function cleanupActivePrint() {
+    if (renderTimer !== null) {
+      clearTimeout(renderTimer)
+      renderTimer = null
+    }
+    activeCleanup?.()
+  }
+
+  if (getCurrentScope()) {
+    onScopeDispose(cleanupActivePrint)
+  }
+
   function printReceipt() {
     if (!selectedMember.value) return
 
     const receiptElement = document.getElementById(receiptModalId)
     if (!receiptElement) return
+
+    cleanupActivePrint()
 
     const currentDate = new Date().toLocaleDateString('es-CO', {
       day: '2-digit',
@@ -41,6 +60,7 @@ export function usePrintReceipt(
     // Crear contenedor temporal para impresión
     const printContainer = document.createElement('div')
     printContainer.id = receiptContainerId
+    printContainer.setAttribute('data-receipt-print-container', 'true')
     printContainer.style.cssText = `
       position: absolute;
       left: 0;
@@ -55,6 +75,7 @@ export function usePrintReceipt(
     // Clonar el elemento del recibo con todo su contenido (deep clone)
     const clonedReceipt = receiptElement.cloneNode(true) as HTMLElement
     clonedReceipt.id = receiptId
+    clonedReceipt.setAttribute('data-receipt-print-content', 'true')
 
     // Aplicar estilos directamente al clon
     clonedReceipt.style.cssText = `
@@ -79,7 +100,6 @@ export function usePrintReceipt(
       const htmlEl = el as HTMLElement
       const computedStyle = window.getComputedStyle(el as Element)
 
-      // Si el elemento está oculto, hacerlo visible
       if (
         computedStyle.display === 'none' &&
         !htmlEl.classList.contains('no-print')
@@ -93,7 +113,6 @@ export function usePrintReceipt(
         htmlEl.style.visibility = 'visible'
       }
 
-      // Asegurar que los elementos tengan color
       if (
         computedStyle.color === 'rgba(0, 0, 0, 0)' ||
         computedStyle.color === 'transparent'
@@ -120,27 +139,40 @@ export function usePrintReceipt(
       return
     }
 
-    // Hacer el contenedor visible solo para impresión
+    // Hacer el contenedor visible solo para impresión y activar aislamiento CSS
     printContainer.style.visibility = 'visible'
     printContainer.style.position = 'absolute'
     printContainer.style.top = '0'
     printContainer.style.left = '0'
+    document.body.classList.add(PRINTING_RECEIPT_BODY_CLASS)
+
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null
+
+    const cleanup = () => {
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer)
+        fallbackTimer = null
+      }
+      window.removeEventListener('afterprint', cleanup)
+      document.body.classList.remove(PRINTING_RECEIPT_BODY_CLASS)
+      printContainer.remove()
+      document.title = originalTitle
+      activeCleanup = null
+    }
+
+    activeCleanup = cleanup
 
     // Esperar a que el navegador renderice completamente antes de imprimir
-    setTimeout(() => {
-      // Forzar otro renderizado
+    renderTimer = setTimeout(() => {
+      renderTimer = null
       void printContainer.offsetHeight
 
-      window.print()
+      // Usar afterprint (compatible con iOS/Android/Safari) + fallback seguro de 5s en lugar de 100ms
+      window.addEventListener('afterprint', cleanup, { once: true })
+      fallbackTimer = setTimeout(cleanup, FALLBACK_CLEANUP_MS)
 
-      // Limpiar después de imprimir
-      setTimeout(() => {
-        if (printContainer.parentNode) {
-          printContainer.parentNode.removeChild(printContainer)
-        }
-        document.title = originalTitle
-      }, 100)
-    }, 200)
+      window.print()
+    }, 150)
   }
 
   return {
@@ -150,4 +182,3 @@ export function usePrintReceipt(
     printReceipt,
   }
 }
-
