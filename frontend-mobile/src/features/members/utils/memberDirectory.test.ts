@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
   normalizeSearchText,
   formatMemberRole,
+  formatDirectoryMemberAriaLabel,
   filterDirectoryMembers,
   type DirectoryMember,
 } from './memberDirectory';
@@ -101,5 +102,31 @@ describe('memberDirectory utils', () => {
     expect(
       filterDirectoryMembers(sampleMembers, 'andres', 'savings')
     ).toEqual([]);
+  });
+
+  it('formatDirectoryMemberAriaLabel should respect privacy mode and loan status', () => {
+    const visibleLabel = formatDirectoryMemberAriaLabel(sampleMembers[0], {
+      isCurrentUser: true,
+      isAmountHidden: false,
+    });
+    expect(visibleLabel).toContain('Ver ficha de Carlos Martínez (Tú), Socio, 8 acciones');
+    expect(visibleLabel).toContain('ahorro $');
+    expect(visibleLabel).toContain('Crédito activo');
+
+    const hiddenLabel = formatDirectoryMemberAriaLabel(sampleMembers[2], {
+      isCurrentUser: false,
+      isAmountHidden: true,
+    });
+    expect(hiddenLabel).toBe(
+      'Ver ficha de Andrés Peña, Socio, 0 acciones, ahorro oculto, En mora'
+    );
+
+    const singularLabel = formatDirectoryMemberAriaLabel(
+      { ...sampleMembers[1], sharesCount: 1 },
+      { isAmountHidden: true }
+    );
+    expect(singularLabel).toBe(
+      'Ver ficha de María Rodríguez, Tesorero, 1 acción, ahorro oculto, Al día'
+    );
   });
 });
