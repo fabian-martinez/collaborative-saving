@@ -1,8 +1,10 @@
 <template>
-  <div class="meeting-header space-y-4">
-    <div>
-      <h1 class="text-3xl font-bold">Reunión #{{ meetingNumber }}</h1>
-      <p class="text-lg text-base-content/70 mt-1">
+  <div class="meeting-header space-y-3 min-w-0">
+    <div class="min-w-0">
+      <h1 class="text-2xl sm:text-3xl font-bold text-on-surface m-0">
+        Reunión #{{ meetingNumber }}
+      </h1>
+      <p class="text-sm sm:text-base text-on-surface-variant mt-1 break-words">
         {{ formatDateFullSpanish(meeting.date) }}
       </p>
     </div>
@@ -10,32 +12,22 @@
     <!-- Banner de Estado Cerrado -->
     <div
       v-if="meeting.status === 'closed'"
-      class="alert bg-base-200 border-base-300"
+      role="status"
+      class="alert bg-base-200 border border-outline-variant/60 text-sm py-3"
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        class="stroke-current shrink-0 w-6 h-6"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-        ></path>
-      </svg>
-      <div>
-        <h3 class="font-bold text-base-content/70">Reunión Cerrada</h3>
-        <div class="text-sm text-base-content/60">
+      <InfoCircle class="w-5 h-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
+      <div class="min-w-0">
+        <h2 class="font-semibold text-on-surface">Reunión Cerrada</h2>
+        <p class="text-xs sm:text-sm text-on-surface-variant">
           Esta reunión está cerrada. Los datos son de solo lectura.
-        </div>
+        </p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { InfoCircle } from 'iconoir-vue/regular'
 import { formatDateFullSpanish } from '@/shared/utils/formatters'
 import type { Meeting } from '@/api/meetings.api'
 
@@ -44,10 +36,3 @@ defineProps<{
   meetingNumber: number
 }>()
 </script>
-
-<style scoped>
-.meeting-header {
-  margin-bottom: 2rem;
-}
-</style>
-
