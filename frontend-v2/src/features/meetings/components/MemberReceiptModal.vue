@@ -379,20 +379,15 @@ const printReceipt = () => {
   document.body.appendChild(printContainer)
   document.body.classList.add(PRINT_BODY_CLASS)
 
-  let cleaned = false
-  const fallbackTimer = window.setTimeout(() => cleanup(), 5000)
-
   const cleanup = () => {
-    if (cleaned) return
-    cleaned = true
     window.clearTimeout(fallbackTimer)
     window.removeEventListener('afterprint', cleanup)
     document.body.classList.remove(PRINT_BODY_CLASS)
     printContainer.remove()
-    if (activePrintCleanup === cleanup) {
-      activePrintCleanup = null
-    }
+    activePrintCleanup = null
   }
+
+  const fallbackTimer = window.setTimeout(cleanup, 5000)
 
   activePrintCleanup = cleanup
   window.addEventListener('afterprint', cleanup, { once: true })

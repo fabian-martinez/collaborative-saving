@@ -9,6 +9,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import MeetingDetailView from '@/features/meetings/views/MeetingDetailView.vue'
 import MemberReceiptModal from '@/features/meetings/components/MemberReceiptModal.vue'
 import MeetingTabs from '@/features/meetings/components/closed-meeting/MeetingTabs.vue'
+import MeetingBalanceSummary from '@/features/meetings/components/closed-meeting/MeetingBalanceSummary.vue'
 import { meetingsApi, type Meeting } from '@/api/meetings.api'
 import { operationsApi, type Operation, type LedgerEntry } from '@/api/operations.api'
 import { membersApi, type Member } from '@/api/members.api'
@@ -434,6 +435,222 @@ describe('MeetingDetailView responsive behavior (#421)', () => {
     vi.advanceTimersByTime(5000)
     expect(document.body.classList.contains('printing-member-receipt')).toBe(false)
 
+    // Pre-existing container removal & repeated print call before afterprint
+    const stale = document.createElement('div')
+    stale.id = 'member-receipt-print-container'
+    document.body.appendChild(stale)
+    await wrapper.find('[data-test="member-receipt-print-btn"]').trigger('click')
+    await wrapper.find('[data-test="member-receipt-print-btn"]').trigger('click')
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.getElementById('member-receipt-print-container')).toBeNull()
+
+    // Fallback to window.print() when source element is absent
+    wrapper.find('.print-container').element.remove()
+    await wrapper.find('[data-test="member-receipt-print-btn"]').trigger('click')
+    expect(window.print).toHaveBeenCalled()
+
+    // Close button and backdrop form emit close
+    const closeBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Cerrar')
+    expect(closeBtn).toBeDefined()
+    await closeBtn!.trigger('click')
+    await wrapper.find('form.modal-backdrop').trigger('submit')
+    expect(wrapper.emitted('close')?.length).toBeGreaterThanOrEqual(2)
+
     wrapper.unmount()
   })
+
+  it('covers MeetingTabs ResizeObserver/scroll hints, MeetingBalanceSummary outflows/empty states, and MemberReceiptModal negative/error states', async () => {
+    // 1. MeetingTabs ResizeObserver + scrollIntoView + scroll fade hints
+    let resizeCallback: (() => void) | null = null
+    const originalRO = globalThis.ResizeObserver
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+    const scrollIntoViewMock = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallback = () => cb([], this as unknown as ResizeObserver)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+
+    const tabsWrapper = mount(MeetingTabs, {
+      props: { activeTab: 'summary' },
+    })
+    const tablistEl = tabsWrapper.find('[data-test="meeting-tabs-list"]').element as HTMLElement
+    Object.defineProperty(tablistEl, 'scrollWidth', { configurable: true, value: 600 })
+    Object.defineProperty(tablistEl, 'clientWidth', { configurable: true, value: 200 })
+    Object.defineProperty(tablistEl, 'scrollLeft', { configurable: true, writable: true, value: 0 })
+    resizeCallback?.()
+    await flushPromises()
+    expect(tablistEl.classList.contains('has-fade-end')).toBe(true)
+
+    tablistEl.scrollLeft = 100
+    await tabsWrapper.find('[data-test="meeting-tabs-list"]').trigger('scroll')
+    expect(tablistEl.classList.contains('has-fade-start')).toBe(true)
+    expect(tablistEl.classList.contains('has-fade-end')).toBe(true)
+
+    await tabsWrapper.setProps({ activeTab: 'loans' })
+    await flushPromises()
+    expect(scrollIntoViewMock).toHaveBeenCalled()
+    tabsWrapper.unmount()
+    resizeCallback?.()
+
+    globalThis.ResizeObserver = originalRO
+    HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+
+    // 2. MeetingBalanceSummary empty state + outflow/null-description/no-entries/negative-total branches
+    mockViewport({
+      [MOBILE_MEDIA_QUERY]: true,
+      [TABLET_MEDIA_QUERY]: false,
+      [DESKTOP_MEDIA_QUERY]: false,
+    })
+    const emptyBalance = mount(MeetingBalanceSummary, {
+      props: { operations: [], members: [] },
+    })
+    expect(emptyBalance.text()).toContain('No hay saldos registrados para esta reunión')
+    emptyBalance.unmount()
+
+    const extraMembers: Member[] = [
+      ...SAMPLE_MEMBERS,
+      { id: 'm-3', name: 'Socio Sin Efectivo', email: 'm3@test.com', phone: '3000000000', status: 'active' } as Member,
+    ]
+    const extraOps: Operation[] = [
+      {
+        id: 'op-out-no-desc',
+        meeting_id: 'meet-12345678',
+        member_id: 'm-2',
+        type: 'LOAN_DISBURSEMENT',
+        description: '',
+        date: '2026-03-15T15:30:00Z',
+        total_amount: 500000,
+        entries: [
+          {
+            id: 'e-out-1',
+            operation_id: 'op-out-no-desc',
+            account_id: 'acc-cash',
+            account_name: 'Caja',
+            account_type: 'CASH',
+            amount: -500000,
+            member_id: 'm-2',
+            date: '2026-03-15T15:30:00Z',
+          } as LedgerEntry,
+        ],
+      },
+      {
+        id: 'op-no-entries',
+        meeting_id: 'meet-12345678',
+        member_id: 'm-3',
+        type: 'OTHER',
+        description: 'Sin asientos',
+        date: '2026-03-15T15:35:00Z',
+        total_amount: 0,
+      },
+    ]
+
+    // Mobile view: expand outflow member (m-2) and zero-cash member (m-3)
+    const mobileBalance = mount(MeetingBalanceSummary, {
+      props: { operations: extraOps, members: extraMembers },
+    })
+    await mobileBalance.find('[data-test="balance-member-toggle-m-2"]').trigger('click')
+    expect(mobileBalance.text()).toContain('Sin descripción')
+    await mobileBalance.find('[data-test="balance-member-toggle-m-3"]').trigger('click')
+    expect(mobileBalance.text()).toContain('No hay movimientos en efectivo registrados para este socio')
+    mobileBalance.unmount()
+
+    // Desktop/iPad table view: expand outflow member (m-2) with both inflow & outflow rows
+    mockViewport({
+      [MOBILE_MEDIA_QUERY]: false,
+      [TABLET_MEDIA_QUERY]: true,
+      [DESKTOP_MEDIA_QUERY]: false,
+    })
+    const tabletBalance = mount(MeetingBalanceSummary, {
+      props: {
+        operations: [...SAMPLE_OPERATIONS, ...extraOps],
+        members: extraMembers,
+      },
+    })
+    await tabletBalance.find('[data-test="balance-member-toggle-m-2"]').trigger('click')
+    expect(tabletBalance.find('table').exists()).toBe(true)
+    expect(tabletBalance.text()).toContain('Sin descripción')
+    tabletBalance.unmount()
+
+    // 3. MemberReceiptModal closed state, negative netCash & error state
+    mockApis()
+    const closedReceipt = mount(MemberReceiptModal, {
+      props: { show: true, memberId: null, meetingId: 'meet-12345678', meetingNumber: 7 },
+    })
+    expect(closedReceipt.find('dialog').exists()).toBe(true)
+    closedReceipt.unmount()
+
+    vi.spyOn(operationsApi, 'getOperations').mockResolvedValueOnce({
+      data: extraOps,
+      meta: { total: extraOps.length, page: 1, limit: 1000, totalPages: 1 },
+    })
+    vi.spyOn(operationsApi, 'getOperationById').mockResolvedValueOnce(extraOps[0])
+    const negReceipt = mount(MemberReceiptModal, {
+      props: {
+        show: true,
+        memberId: 'm-2',
+        meetingId: 'meet-12345678',
+        meetingNumber: 7,
+      },
+    })
+    await flushPromises()
+    expect(negReceipt.text()).toContain('Saldo Neto:')
+    negReceipt.unmount()
+
+    const posOp: Operation = {
+      id: 'op-in-pos',
+      meeting_id: 'meet-12345678',
+      member_id: 'm-1',
+      type: 'MONTHLY_PAYMENT',
+      description: 'Pago mensual positivo',
+      date: '2026-03-15T15:00:00Z',
+      total_amount: 100000,
+      entries: [
+        {
+          id: 'e-in-pos',
+          operation_id: 'op-in-pos',
+          account_id: 'acc-cash',
+          account_name: 'Caja',
+          account_type: 'CASH',
+          amount: 100000,
+          member_id: 'm-1',
+          date: '2026-03-15T15:00:00Z',
+        } as LedgerEntry,
+      ],
+    }
+    vi.spyOn(operationsApi, 'getOperations').mockResolvedValueOnce({
+      data: [posOp],
+      meta: { total: 1, page: 1, limit: 1000, totalPages: 1 },
+    })
+    const posReceipt = mount(MemberReceiptModal, {
+      props: {
+        show: true,
+        memberId: 'm-1',
+        meetingId: 'meet-12345678',
+        meetingNumber: 7,
+      },
+    })
+    await flushPromises()
+    expect(posReceipt.html()).toContain('text-success')
+    posReceipt.unmount()
+
+    vi.spyOn(meetingsApi, 'getMeetingById').mockRejectedValueOnce(new Error('Fallo recibo'))
+    const errReceipt = mount(MemberReceiptModal, {
+      props: {
+        show: true,
+        memberId: 'm-1',
+        meetingId: 'meet-12345678',
+        meetingNumber: 7,
+      },
+    })
+    await flushPromises()
+    expect(errReceipt.text()).toContain('Fallo recibo')
+    errReceipt.unmount()
+  })
 })
+
