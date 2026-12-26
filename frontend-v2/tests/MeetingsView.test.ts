@@ -364,6 +364,42 @@ describe('MeetingsView responsive behavior (#419)', () => {
     await allBtns[allBtns.length - 1].trigger('click')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
 
+    // Clearing input covers handleSearchInput empty branch & clicking inside container covers contains() false branch
+    await input.setValue('')
+    await input.trigger('input')
+    await input.trigger('click')
+
+    // Search suggestions with active meeting, null-notes meeting matched by date, and empty summary fallback
+    store.meetings = [
+      ...SAMPLE_MEETINGS,
+      {
+        id: 'meet-zero-summary',
+        date: '2026-01-10T15:00:00Z',
+        status: 'closed',
+        notes: null,
+        created_at: '2026-01-10T14:55:00Z',
+        summary: {},
+      },
+    ]
+    vi.advanceTimersByTime(350)
+    await flushPromises()
+    await input.trigger('focus')
+    await input.setValue('2026')
+    await input.trigger('input')
+    await flushPromises()
+    expect(wrapper.find('[role="listbox"]').text()).toContain('Activa')
+    expect(wrapper.find('[role="listbox"]').text()).toContain('Cerrada')
+
+    // Loading and error branches on root view
+    store.loading = true
+    await flushPromises()
+    expect(wrapper.find('table').exists()).toBe(false)
+    store.loading = false
+    store.error = 'Error de conexión'
+    await flushPromises()
+    expect(wrapper.text()).toContain('Error de conexión')
+
     wrapper.unmount()
   })
 })
+
