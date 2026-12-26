@@ -3,6 +3,8 @@
  * All rights reserved.
  */
 
+import { formatCurrency } from '@/shared/utils/currency';
+
 export type DirectoryFilter = 'all' | 'savings' | 'loans';
 
 export interface DirectoryMember {
@@ -50,6 +52,33 @@ export function formatMemberRole(role: string | null | undefined): string {
   if (!role) return 'Socio';
   const normalized = role.trim().toLowerCase();
   return ROLE_LABELS[normalized] || role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+/**
+ * Builds an accessible, privacy-aware label for a member directory row button.
+ */
+export function formatDirectoryMemberAriaLabel(
+  member: Pick<
+    DirectoryMember,
+    'name' | 'roleLabel' | 'sharesCount' | 'capitalAmount' | 'hasLoan' | 'loanStatus'
+  >,
+  options: { isCurrentUser?: boolean; isAmountHidden?: boolean } = {}
+): string {
+  const { isCurrentUser = false, isAmountHidden = false } = options;
+  const memberName = member.name?.trim() || 'Socio';
+  const selfSuffix = isCurrentUser ? ' (Tú)' : '';
+  const sharesText = `${member.sharesCount} ${member.sharesCount === 1 ? 'acción' : 'acciones'}`;
+  const capitalText = isAmountHidden
+    ? 'ahorro oculto'
+    : `ahorro ${formatCurrency(member.capitalAmount)}`;
+  const loanText =
+    member.hasLoan && member.loanStatus === 'En mora'
+      ? 'En mora'
+      : member.hasLoan
+        ? 'Crédito activo'
+        : 'Al día';
+
+  return `Ver ficha de ${memberName}${selfSuffix}, ${member.roleLabel}, ${sharesText}, ${capitalText}, ${loanText}`;
 }
 
 /**
