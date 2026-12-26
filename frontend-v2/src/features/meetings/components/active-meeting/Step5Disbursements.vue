@@ -310,7 +310,7 @@
           <button
             type="button"
             class="btn btn-outline min-h-11 justify-start gap-2.5"
-            @click="handleActionSheetLoan"
+            @click="handleActionSheetLoan(actionSheetMember)"
           >
             <HandCash class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
             <span>Préstamo</span>
@@ -318,7 +318,7 @@
           <button
             type="button"
             class="btn btn-outline min-h-11 justify-start gap-2.5"
-            @click="handleActionSheetWithdrawal"
+            @click="handleActionSheetWithdrawal(actionSheetMember)"
           >
             <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
             <span>Retiro Acciones</span>
@@ -326,7 +326,7 @@
           <button
             type="button"
             class="btn btn-outline min-h-11 justify-start gap-2.5"
-            @click="handleActionSheetOther"
+            @click="handleActionSheetOther(actionSheetMember)"
           >
             <PlusCircle class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
             <span>Otro Desembolso</span>
@@ -359,7 +359,7 @@
           type="button"
           class="btn btn-outline min-h-11 justify-start gap-2.5"
           data-test="step5-action-receipt"
-          @click="handleActionSheetReceipt"
+          @click="handleActionSheetReceipt(actionSheetMember)"
         >
           <Printer class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
           <span>Imprimir Recibo</span>
@@ -627,23 +627,17 @@ function openActionSheet(member: Member) {
   actionSheetMember.value = member
 }
 
-async function handleActionSheetLoan() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetLoan(member: Member) {
   actionSheetMember.value = null
   await openLoanModalForMember(member)
 }
 
-async function handleActionSheetWithdrawal() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetWithdrawal(member: Member) {
   actionSheetMember.value = null
   await openWithdrawalModalForMember(member)
 }
 
-async function handleActionSheetOther() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetOther(member: Member) {
   actionSheetMember.value = null
   await openOtherModalForMember(member)
 }
@@ -658,9 +652,7 @@ function handleActionSheetRemove(d: any) {
   removeDisbursement(d)
 }
 
-function handleActionSheetReceipt() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+function handleActionSheetReceipt(member: Member) {
   actionSheetMember.value = null
   viewReceiptForMember(member)
 }

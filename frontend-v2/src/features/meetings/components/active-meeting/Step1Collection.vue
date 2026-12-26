@@ -417,12 +417,12 @@
       max-width="max-w-2xl"
       @close="memberSelection.clearSelection()"
     >
-      <div data-test="step1-sheet-content">
+      <div v-if="selectedMemberValue" data-test="step1-sheet-content">
         <PaymentReceiptView
-          v-if="hasViewedOperations"
-          :member-name="selectedMemberValue?.name || ''"
+          v-if="hasViewedOperations && memberSelection.viewedOperations.value"
+          :member-name="selectedMemberValue.name"
           :print-date="memberSelection.printDate.value"
-          :viewed-operations="memberSelection.viewedOperations.value || []"
+          :viewed-operations="memberSelection.viewedOperations.value"
           :viewed-total="memberSelection.viewedTotal.value"
           :can-undo="isAdmin && !isMobile"
           @open-print-modal="printReceipt.openPrintModal"
@@ -431,7 +431,7 @@
 
         <PaymentForm
           v-else-if="!isMobile"
-          :member-name="selectedMemberValue?.name || ''"
+          :member-name="selectedMemberValue.name"
           :print-date="memberSelection.printDate.value"
           :loading-dues="paymentCollection.loadingDues.value"
           :stock-dues="paymentCollection.stockDues.value"
@@ -579,14 +579,10 @@ function getMemberCollected(memberName: string): number {
 
 // 6. Methods
 async function handleSelectMember(member: Member) {
-  if (isMobile.value && !paymentCollection.isMemberPaid(member.id)) {
-    return
-  }
   await memberSelection.selectMember(member)
 }
 
 async function handlePayment() {
-  if (isMobile.value) return
   try {
     await paymentCollection.handlePayment()
     memberSelection.clearSelection()
@@ -611,7 +607,6 @@ function saveDraft() {
 }
 
 function openUndoModalForMember(member: { id: string; name: string }) {
-  if (isMobile.value) return
   const operationIds = paymentCollection.paidMemberOperationIds.value.get(member.id) || []
   if (operationIds.length === 0) {
     toast.error('No se encontraron operaciones para anular.')
@@ -627,7 +622,6 @@ function openUndoModalForMember(member: { id: string; name: string }) {
 }
 
 function openUndoModalForSelectedMember() {
-  if (isMobile.value) return
   const member = selectedMemberValue.value
   if (!member) return
   const viewedOps = memberSelection.viewedOperations.value || []

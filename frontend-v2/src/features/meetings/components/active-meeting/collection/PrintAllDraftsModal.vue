@@ -51,7 +51,7 @@
                     <div class="min-w-0">
                       <p class="font-semibold break-words">{{ due.description }}</p>
                       <p class="text-sm text-base-content/70" v-if="due.stock_quantity">
-                        {{ formatNumber(Number(due.stock_quantity || 0)) }} uds. x {{ formatCurrency(due.monthly_contribution || 0) }} c/u
+                        {{ formatNumber(Number(due.stock_quantity)) }} uds. x {{ formatCurrency(due.monthly_contribution || 0) }} c/u
                       </p>
                     </div>
                     <div class="hidden sm:block grow border-b-2 border-dotted border-base-300 mx-4"></div>

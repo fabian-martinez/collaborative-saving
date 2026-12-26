@@ -146,25 +146,18 @@ export function usePrintReceipt(
     printContainer.style.left = '0'
     document.body.classList.add(PRINTING_RECEIPT_BODY_CLASS)
 
-    let cleaned = false
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null
 
     const cleanup = () => {
-      if (cleaned) return
-      cleaned = true
       if (fallbackTimer !== null) {
         clearTimeout(fallbackTimer)
         fallbackTimer = null
       }
       window.removeEventListener('afterprint', cleanup)
       document.body.classList.remove(PRINTING_RECEIPT_BODY_CLASS)
-      if (printContainer.parentNode) {
-        printContainer.parentNode.removeChild(printContainer)
-      }
+      printContainer.remove()
       document.title = originalTitle
-      if (activeCleanup === cleanup) {
-        activeCleanup = null
-      }
+      activeCleanup = null
     }
 
     activeCleanup = cleanup

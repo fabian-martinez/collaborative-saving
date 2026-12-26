@@ -400,32 +400,32 @@
       @close="actionSheetMember = null"
     >
       <div v-if="actionSheetMember" class="flex flex-col gap-2" data-test="step3-action-sheet">
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step3-action-buy"
-          @click="handleActionSheetBuy"
-        >
-          <PlusCircle class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Agregar Compra</span>
-        </button>
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step3-action-cdt"
-          @click="handleActionSheetCdt"
-        >
-          <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Crear CDT</span>
-        </button>
+        <OperationGuard mode="hide">
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step3-action-buy"
+            @click="handleActionSheetBuy(actionSheetMember)"
+          >
+            <PlusCircle class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Agregar Compra</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step3-action-cdt"
+            @click="handleActionSheetCdt(actionSheetMember)"
+          >
+            <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Crear CDT</span>
+          </button>
+        </OperationGuard>
         <button
           v-if="getMemberPurchasedShares(actionSheetMember.id) > 0 || getMemberTotalInvestment(actionSheetMember.id) > 0"
           type="button"
           class="btn btn-outline min-h-11 justify-start gap-2.5"
           data-test="step3-action-receipt"
-          @click="handleActionSheetReceipt"
+          @click="handleActionSheetReceipt(actionSheetMember)"
         >
           <Printer class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
           <span>Imprimir Recibo</span>
@@ -476,7 +476,6 @@ import { useActiveMeetingStore } from '../../stores/activeMeeting'
 import { meetingsApi, type Operation } from '@/api/meetings.api'
 import { formatCurrency } from '@/shared/utils/formatters'
 import { usePrintReceipt } from '@/shared/composables/usePrintReceipt'
-import { useDeviceCapabilities } from '@/shared/composables/useDeviceCapabilities'
 import { useToast } from '@/shared/composables/useToast'
 import Modal from '@/shared/components/Modal.vue'
 import OperationGuard from '@/shared/components/OperationGuard.vue'
@@ -490,7 +489,6 @@ defineEmits<{
 }>()
 
 const toast = useToast()
-const { isMobile } = useDeviceCapabilities()
 const store = useActiveMeetingStore()
 const actionSheetMember = ref<Member | null>(null)
 
@@ -498,23 +496,17 @@ function openActionSheet(member: Member) {
   actionSheetMember.value = member
 }
 
-function handleActionSheetBuy() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+function handleActionSheetBuy(member: Member) {
   actionSheetMember.value = null
   openBuyModal(member)
 }
 
-function handleActionSheetCdt() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+function handleActionSheetCdt(member: Member) {
   actionSheetMember.value = null
   openCdtModal(member)
 }
 
-function handleActionSheetReceipt() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+function handleActionSheetReceipt(member: Member) {
   actionSheetMember.value = null
   viewReceiptForMember(member)
 }

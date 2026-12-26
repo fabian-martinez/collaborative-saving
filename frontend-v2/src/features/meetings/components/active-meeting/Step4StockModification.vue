@@ -20,7 +20,7 @@
           <div class="flex flex-wrap justify-between items-center gap-3 mb-2 shrink-0">
             <div class="min-w-0">
               <h2 class="text-lg sm:text-xl font-bold">Detalle de Operaciones</h2>
-              <p v-if="selectedMember" class="text-xs text-base-content/60 truncate">Socio: {{ selectedMember.name }}</p>
+              <p class="text-xs text-base-content/60 truncate">Socio: {{ selectedMemberName }}</p>
             </div>
             <button type="button" class="btn btn-outline btn-sm min-h-11 rounded-lg" @click="closeOperationDetail">Regresar</button>
           </div>
@@ -546,52 +546,50 @@
       @close="actionSheetMember = null"
     >
       <div v-if="actionSheetMember" class="flex flex-col gap-2" data-test="step4-action-sheet">
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step4-action-transfer"
-          @click="handleActionSheetTransfer"
-        >
-          <ArrowRight class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Transferir</span>
-        </button>
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step4-action-loan-payment"
-          @click="handleActionSheetLoanPayment"
-        >
-          <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Pago Crédito (Acciones)</span>
-        </button>
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step4-action-cash-payment"
-          @click="handleActionSheetCashPayment"
-        >
-          <HandCash class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Abono Efectivo</span>
-        </button>
-        <button
-          v-if="!isMobile"
-          type="button"
-          class="btn btn-outline min-h-11 justify-start gap-2.5"
-          data-test="step4-action-modify"
-          @click="handleActionSheetModification"
-        >
-          <EditPencil class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>Modificar Acciones</span>
-        </button>
+        <OperationGuard mode="hide">
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-transfer"
+            @click="handleActionSheetTransfer(actionSheetMember)"
+          >
+            <ArrowRight class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Transferir</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-loan-payment"
+            @click="handleActionSheetLoanPayment(actionSheetMember)"
+          >
+            <Coins class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Pago Crédito (Acciones)</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-cash-payment"
+            @click="handleActionSheetCashPayment(actionSheetMember)"
+          >
+            <HandCash class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Abono Efectivo</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline min-h-11 justify-start gap-2.5"
+            data-test="step4-action-modify"
+            @click="handleActionSheetModification(actionSheetMember)"
+          >
+            <EditPencil class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>Modificar Acciones</span>
+          </button>
+        </OperationGuard>
         <button
           v-if="getMemberOperationsCount(actionSheetMember.id) > 0"
           type="button"
           class="btn btn-outline min-h-11 justify-start gap-2.5"
           data-test="step4-action-details"
-          @click="handleActionSheetDetails"
+          @click="handleActionSheetDetails(actionSheetMember)"
         >
           <Eye class="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
           <span>Ver Detalles</span>
@@ -1074,7 +1072,6 @@ import { useStockModification } from '../../composables/useStockModification'
 import { usePaymentCollection } from '../../composables/usePaymentCollection'
 import { useMemberSelection } from '../../composables/useMemberSelection'
 import { usePrintReceipt } from '@/shared/composables/usePrintReceipt'
-import { useDeviceCapabilities } from '@/shared/composables/useDeviceCapabilities'
 import type { Member } from '@/api/members.api'
 import type { Operation } from '@/api/meetings.api'
 import Modal from '@/shared/components/Modal.vue'
@@ -1092,7 +1089,6 @@ defineEmits<{
 
 // 3. Composables y stores
 const toast = useToast()
-const { isMobile } = useDeviceCapabilities()
 const store = useActiveMeetingStore()
 const stockModification = useStockModification()
 const paymentCollection = usePaymentCollection()
@@ -1112,37 +1108,27 @@ function openActionSheet(member: Member) {
   actionSheetMember.value = member
 }
 
-async function handleActionSheetTransfer() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetTransfer(member: Member) {
   actionSheetMember.value = null
   await openTransferModalWrapper(member)
 }
 
-async function handleActionSheetLoanPayment() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetLoanPayment(member: Member) {
   actionSheetMember.value = null
   await openLoanPaymentModalWrapper(member)
 }
 
-async function handleActionSheetCashPayment() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetCashPayment(member: Member) {
   actionSheetMember.value = null
   await openCashLoanPaymentModalWrapper(member)
 }
 
-async function handleActionSheetModification() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+async function handleActionSheetModification(member: Member) {
   actionSheetMember.value = null
   await openModificationModalWrapper(member)
 }
 
-function handleActionSheetDetails() {
-  if (!actionSheetMember.value) return
-  const member = actionSheetMember.value
+function handleActionSheetDetails(member: Member) {
   actionSheetMember.value = null
   showMemberOperationsDetail(member)
 }

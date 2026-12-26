@@ -502,7 +502,6 @@ const emit = defineEmits<{
 }>()
 
 function openConfirmModal() {
-  if (isExecuting.value || isExecuted.value) return
   showConfirmModal.value = true
 }
 
