@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useAuthStore } from './authStore';
 import { authApi, type MemberProfile } from '@/api/auth.api';
+import { ApiException } from '@/api/types';
 import * as firebaseAuth from 'firebase/auth';
 
 vi.mock('@/api/auth.api', () => ({
@@ -146,6 +147,32 @@ describe('useAuthStore', () => {
       expect(store.user).toBeNull();
       expect(store.memberProfile).toBeNull();
       expect(store.isAuthenticated).toBe(false);
+    });
+
+    it('should NOT logout when getMe fails with a transient network/5xx error during init', async () => {
+      const mockUser = {
+        uid: 'firebase-uid-timeout',
+        email: 'carlos.socio@ejemplo.com',
+      };
+
+      vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
+        (_auth, callback: any) => {
+          callback(mockUser);
+          return vi.fn();
+        },
+      );
+      vi.mocked(authApi.getMe).mockRejectedValue(
+        new ApiException('No se pudo conectar con el servidor', 0),
+      );
+
+      const store = useAuthStore();
+      await store.init();
+
+      expect(firebaseAuth.signOut).not.toHaveBeenCalled();
+      expect(store.user).toBe(mockUser);
+      expect(store.memberProfile).toBeNull();
+      expect(store.isAuthenticated).toBe(false);
+      expect(store.initialized).toBe(true);
     });
   });
 

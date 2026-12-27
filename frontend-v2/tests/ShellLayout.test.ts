@@ -13,6 +13,7 @@ import AppHeader from '../src/shared/layout/AppHeader.vue'
 import { useSidebar } from '../src/shared/composables/useSidebar'
 import { useMeetingsStore } from '../src/features/meetings/stores/meetings'
 import { useAuthStore } from '../src/features/auth/stores/authStore'
+import { useSystemReadinessStore } from '../src/shared/stores/systemReadiness'
 import {
   MOBILE_MEDIA_QUERY,
   TABLET_MEDIA_QUERY,
@@ -94,6 +95,11 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
   it('App.vue renders authenticated shell with h-dvh, min-w-0, responsive padding, and active-meeting mode', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = { uid: 'admin-1' } as typeof authStore.user
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
     const meetingsStore = useMeetingsStore()
     vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null)
 
@@ -140,6 +146,11 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
   it('App.vue handles fetchActiveMeeting rejection silently on mount', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = { uid: 'admin-1' } as typeof authStore.user
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
     const meetingsStore = useMeetingsStore()
     vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockRejectedValue(new Error('No active meeting'))
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {})

@@ -107,6 +107,11 @@ const router = createRouter({
 router.beforeEach(async (to, _from, next) => {
   const authStore = useAuthStore()
 
+  // Preserve initial URL while startup readiness checks and auth initialization run
+  if (authStore.initialized === false) {
+    return next()
+  }
+
   if (to.name === 'login') {
     if (authStore.isAuthenticated) {
       return next({ name: 'dashboard' })

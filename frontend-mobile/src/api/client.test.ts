@@ -7,17 +7,33 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { InternalAxiosRequestConfig, AxiosError, AxiosResponse } from 'axios';
 import { ApiException } from './types';
 
-const { mockGetToken, mockLogout, mockPush, mockCurrentRoute } = vi.hoisted(() => ({
+const {
+  mockGetToken,
+  mockLogout,
+  mockPush,
+  mockCurrentRoute,
+  mockStartRequest,
+  mockEndRequest,
+} = vi.hoisted(() => ({
   mockGetToken: vi.fn(),
   mockLogout: vi.fn(),
   mockPush: vi.fn(),
   mockCurrentRoute: { value: { name: 'home', path: '/home' } },
+  mockStartRequest: vi.fn(),
+  mockEndRequest: vi.fn(),
 }));
 
 vi.mock('@/features/auth/stores/authStore', () => ({
   useAuthStore: () => ({
     getToken: mockGetToken,
     logout: mockLogout,
+  }),
+}));
+
+vi.mock('@/shared/stores/serverStatus', () => ({
+  useServerStatusStore: () => ({
+    startRequest: mockStartRequest,
+    endRequest: mockEndRequest,
   }),
 }));
 
@@ -39,11 +55,15 @@ describe('API Client Interceptors', () => {
     mockCurrentRoute.value = { name: 'home', path: '/home' };
   });
 
+  it('should configure a 60s timeout to tolerate cold starts', () => {
+    expect(apiClient.defaults.timeout).toBe(60000);
+  });
+
   describe('Request Interceptor', () => {
     // Retrieve the registered request interceptor handler
     const requestHandler = (apiClient.interceptors.request as any).handlers[0];
 
-    it('should inject Authorization Bearer header when token is present', async () => {
+    it('should inject Authorization Bearer header when token is present and start tracking', async () => {
       mockGetToken.mockResolvedValue('firebase-test-token-123');
       const config = {
         headers: {},
@@ -51,6 +71,7 @@ describe('API Client Interceptors', () => {
 
       const result = await requestHandler.fulfilled(config);
 
+      expect(mockStartRequest).toHaveBeenCalledWith(false);
       expect(mockGetToken).toHaveBeenCalled();
       expect(result.headers.Authorization).toBe('Bearer firebase-test-token-123');
     });
