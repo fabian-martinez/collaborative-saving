@@ -9,6 +9,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useServerStatusStore } from '@/shared/stores/serverStatus';
 import router from '@/router';
 import { ApiException, type ApiError } from './types';
 
@@ -19,11 +20,15 @@ const apiClient: AxiosInstance = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000,
+  timeout: 60000,
 });
 
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
+    const skipStatus = Boolean(config.headers?.['X-Skip-Server-Status']);
+    const serverStatus = useServerStatusStore();
+    serverStatus.startRequest(skipStatus);
+
     const authStore = useAuthStore();
     const token = await authStore.getToken();
     if (token) {
@@ -40,6 +45,9 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
+    const serverStatus = useServerStatusStore();
+    serverStatus.endRequest();
+
     if (import.meta.env.DEV) {
       console.error('[API Request Error]', error);
     }
@@ -49,6 +57,10 @@ apiClient.interceptors.request.use(
 
 apiClient.interceptors.response.use(
   (response) => {
+    const skipStatus = Boolean(response.config?.headers?.['X-Skip-Server-Status']);
+    const serverStatus = useServerStatusStore();
+    serverStatus.endRequest(skipStatus);
+
     if (import.meta.env.DEV) {
       console.log(
         `[API Response] ${response.config.method?.toUpperCase()} ${response.config.url}`,
@@ -61,6 +73,10 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError<ApiError>) => {
+    const skipStatus = Boolean(error.config?.headers?.['X-Skip-Server-Status']);
+    const serverStatus = useServerStatusStore();
+    serverStatus.endRequest(skipStatus);
+
     if (error.response) {
       const status = error.response.status;
       const data = error.response.data;

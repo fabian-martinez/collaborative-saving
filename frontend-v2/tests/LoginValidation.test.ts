@@ -11,10 +11,14 @@ import LoginView from '../src/features/auth/views/LoginView.vue';
 import App from '../src/App.vue';
 import apiClient from '../src/api/client';
 import { useMeetingsStore } from '../src/features/meetings/stores/meetings';
+import { useSystemReadinessStore } from '../src/shared/stores/systemReadiness';
 
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
+const mockIsReady = vi.fn().mockResolvedValue(undefined);
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();
+const mockInit = vi.fn().mockResolvedValue(undefined);
 let mockQuery: Record<string, string> = {};
 let mockIsAuthenticated = false;
 let mockRouteName = 'login';
@@ -23,7 +27,7 @@ vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>();
   return {
     ...actual,
-    useRouter: () => ({ push: mockPush }),
+    useRouter: () => ({ push: mockPush, replace: mockReplace, isReady: mockIsReady }),
     useRoute: () => ({ query: mockQuery, name: mockRouteName }),
   };
 });
@@ -32,6 +36,7 @@ vi.mock('../src/features/auth/stores/authStore', () => ({
   useAuthStore: () => ({
     login: mockLogin,
     logout: mockLogout,
+    init: mockInit,
     user: null,
     get isAuthenticated() {
       return mockIsAuthenticated;
@@ -281,6 +286,8 @@ describe('LoginView.vue with Email & Password Authentication', () => {
   it('App.vue wraps /login route in a scrollable min-h-dvh container', async () => {
     const pinia = createPinia();
     setActivePinia(pinia);
+    const readinessStore = useSystemReadinessStore();
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true);
     const meetingsStore = useMeetingsStore();
     vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null);
 

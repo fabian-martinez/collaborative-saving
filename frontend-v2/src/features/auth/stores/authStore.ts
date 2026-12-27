@@ -43,8 +43,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  let initPromise: Promise<void> | null = null;
+
   function init() {
-    return new Promise<void>((resolve) => {
+    if (initPromise) {
+      return initPromise;
+    }
+
+    initPromise = new Promise<void>((resolve) => {
       onAuthStateChanged(auth, async (currentUser) => {
         user.value = currentUser;
         if (currentUser) {
@@ -57,6 +63,8 @@ export const useAuthStore = defineStore('auth', () => {
         resolve();
       });
     });
+
+    return initPromise;
   }
 
   async function login(email: string, pass: string) {

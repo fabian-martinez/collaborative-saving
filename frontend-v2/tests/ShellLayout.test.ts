@@ -13,6 +13,7 @@ import AppHeader from '../src/shared/layout/AppHeader.vue'
 import { useSidebar } from '../src/shared/composables/useSidebar'
 import { useMeetingsStore } from '../src/features/meetings/stores/meetings'
 import { useAuthStore } from '../src/features/auth/stores/authStore'
+import { useSystemReadinessStore } from '../src/shared/stores/systemReadiness'
 import {
   MOBILE_MEDIA_QUERY,
   TABLET_MEDIA_QUERY,
@@ -94,6 +95,11 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
   it('App.vue renders authenticated shell with h-dvh, min-w-0, responsive padding, and active-meeting mode', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = { uid: 'admin-1' } as typeof authStore.user
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
     const meetingsStore = useMeetingsStore()
     vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null)
 
@@ -140,6 +146,11 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
   it('App.vue handles fetchActiveMeeting rejection silently on mount', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = { uid: 'admin-1' } as typeof authStore.user
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
     const meetingsStore = useMeetingsStore()
     vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockRejectedValue(new Error('No active meeting'))
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {})
@@ -162,6 +173,106 @@ describe('Global Shell Layout (App, useSidebar, AppSidebar & AppHeader)', () => 
     await flushPromises()
 
     expect(debugSpy).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('App.vue keeps SystemStartupScreen visible when checkServices fails', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(false)
+    const meetingsStore = useMeetingsStore()
+    const fetchSpy = vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null)
+
+    const router = createTestRouter()
+    await router.push('/dashboard')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia, router],
+        stubs: {
+          AppSidebar: true,
+          AppHeader: true,
+          ToastContainer: true,
+          ServerLoadingOverlay: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Preparando la aplicación')
+    expect(wrapper.find('.h-dvh').exists()).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('App.vue redirects unauthenticated users on deep routes to /login with redirect query', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = null
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/login', name: 'login', component: { template: '<div>Login</div>' } },
+        { path: '/members', name: 'members', component: { template: '<div>Members</div>' } },
+      ],
+    })
+    await router.push('/members')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia, router],
+        stubs: {
+          AppSidebar: true,
+          AppHeader: true,
+          ToastContainer: true,
+          ServerLoadingOverlay: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/members')
+    wrapper.unmount()
+  })
+
+  it('App.vue redirects authenticated users starting on /login to /dashboard', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const readinessStore = useSystemReadinessStore()
+    vi.spyOn(readinessStore, 'checkServices').mockResolvedValue(true)
+    const authStore = useAuthStore()
+    authStore.user = { uid: 'admin-1' } as typeof authStore.user
+    vi.spyOn(authStore, 'init').mockResolvedValue(undefined)
+    const meetingsStore = useMeetingsStore()
+    vi.spyOn(meetingsStore, 'fetchActiveMeeting').mockResolvedValue(null)
+
+    const router = createTestRouter()
+    await router.push('/login')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia, router],
+        stubs: {
+          AppSidebar: true,
+          AppHeader: true,
+          ToastContainer: true,
+          ServerLoadingOverlay: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('dashboard')
     wrapper.unmount()
   })
 

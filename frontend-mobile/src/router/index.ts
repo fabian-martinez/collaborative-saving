@@ -10,6 +10,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useSystemReadinessStore } from '@/shared/stores/systemReadiness';
 import { isSignInWithEmailLink } from 'firebase/auth';
 import { auth } from '@/shared/firebase/config';
 
@@ -59,6 +60,11 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to, _from, next) => {
+  const systemReadiness = useSystemReadinessStore();
+  if (!systemReadiness.isReady) {
+    return next();
+  }
+
   const authStore = useAuthStore();
   if (!authStore.initialized) {
     await authStore.init();

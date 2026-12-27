@@ -225,4 +225,17 @@ describe('authStore', () => {
       expect(token).toBe('firebase-token-123');
     });
   });
+
+  describe('init', () => {
+    it('is idempotent and attaches onAuthStateChanged only once', async () => {
+      const authStore = useAuthStore();
+
+      const first = authStore.init();
+      const second = authStore.init();
+
+      await Promise.all([first, second]);
+      expect(firebaseAuth.onAuthStateChanged).toHaveBeenCalledTimes(1);
+      expect(authStore.initialized).toBe(true);
+    });
+  });
 });

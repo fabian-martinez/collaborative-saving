@@ -91,24 +91,26 @@ Para desplegar vía contenedor:
      --port 3000
    ```
 
-#### Monitoreo Keep-Alive y Prevención de Cold Starts en Render
+#### Verificación Visual de Arranque (Cold Start Asistido)
 
-En el plan gratuito de Render, las instancias web se suspenden automáticamente tras **15 minutos de inactividad** (sin tráfico HTTP entrante), lo que ocasiona arranques en frío (*cold starts*) de 30 a 90 segundos al reanudar el servicio.
+En los planes gratuitos de Render y Neon, los servicios se suspenden tras un período de inactividad (**15 minutos** en Render y **5 minutos** en Neon), lo que ocasiona arranques en frío (*cold starts*).
 
-Para prevenir la suspensión sin agotar la cuota mensual gratuita de Render:
+En lugar de mantener un cronjob externo de Keep-Alive (estrategia descartada para simplificar la operación y evitar consumo innecesario de cuota), la aplicación ofrece **verificación visual en vivo al ingresar**:
 
-1. **Endpoint de Salud Ultraligero:**
-   - La API expone `GET /health` (`@Public()`), el cual responde en menos de 100ms con `{ "status": "ok", "uptime": ..., "timestamp": ... }` sin consultar la base de datos de Neon ni consumir el pool de conexiones.
-2. **Configuración del Monitor de Ping Periódico:**
-   - Configura un monitor externo gratuito (ej. [UptimeRobot](https://uptimerobot.com/), [BetterStack](https://betterstack.com/) o [Cron-job.org](https://cron-job.org/)).
-   - **URL:** `https://<TU-BACKEND-URL>/health`
-   - **Método:** `GET`
-   - **Frecuencia:** Cada 10 a 14 minutos (ej. cada 12 minutos, antes del límite de 15 minutos de inactividad).
-3. **Control y Optimización de Cuota Gratuita (750 h/mes):**
-   - Render otorga 750 horas de cómputo mensuales en su nivel gratuito.
-   - Un servicio activo 24/7 consume ~744 horas/mes, dejando muy poco margen para re-despliegues o picos.
-   - Se debe programar el monitor para enviar pings únicamente durante la **ventana horaria activa** (ej. de **07:00 a 23:00 COT**, 16 horas al día).
-   - Consumo estimado: 16 horas/día × 31 días = **~496 horas/mes** (~66% de la cuota disponible), permitiendo que el backend repose durante la madrugada y garantizando disponibilidad inmediata durante la jornada operativa.
+1. **Endpoints Públicos de Salud en el Backend:**
+   - `GET /health` (`@Public()`): comprueba que el **Servidor Backend (API)** esté disponible sin consultar la base de datos. Responde con `{ "status": "ok", "uptime": ..., "timestamp": ... }`.
+   - `GET /health/db` (`@Public()`): ejecuta una consulta mínima (`SELECT 1`) contra **PostgreSQL (Neon)** y responde con `{ "status": "ok", "database": "up", "latency_ms": ..., "timestamp": ... }` (o HTTP `503 Service Unavailable` sanitizado si la conexión no está disponible).
+2. **Pantalla Visual de Arranque (`SystemStartupScreen.vue`):**
+   - Presente tanto en **`frontend-v2`** (Web) como en **`frontend-mobile`** (Portal del Socio).
+   - La app se monta de inmediato (sin pantalla en blanco) y muestra el progreso de dos pasos:
+     1. **Servidor Backend (API)** (`GET /health`).
+     2. **Base de Datos** (`GET /health/db`).
+   - Incluye spinner accesible, contador de segundos transcurridos, latencia al completar y botón **Reintentar conexión** ante errores o timeouts.
+   - Incluso cuando ambos servicios ya están despiertos, muestra ambos checks en verde brevemente (~450 ms) antes de inicializar la autenticación y abrir `/login` (o el Dashboard / Home si ya existe sesión válida).
+3. **Resiliencia en Sesión (`ServerLoadingOverlay.vue`):**
+   - Disponible tanto en `frontend-v2` como en `frontend-mobile` mediante interceptores de Axios (`timeout: 60s`).
+   - Si una petición normal durante el uso tarda más de 1.5 s, muestra un overlay con blur para evitar envíos duplicados, con escape y botón **Reintentar** tras 45 s.
+   - En `frontend-mobile`, un error transitorio de red o `5xx` durante la hidratación inicial no cierra automáticamente la sesión del socio.
 
 #### Matriz de Variables de Entorno de Producción
 
@@ -135,18 +137,21 @@ Para prevenir la suspensión sin agotar la cuota mensual gratuita de Render:
 Una vez desplegada la instancia, valida su funcionamiento y seguridad:
 
 ```bash
-# 1. Health Check ultraligero para Keep-Alive (debe responder 200 OK en <100ms)
+# 1. Health Check del servidor backend (debe responder 200 OK en <100ms cuando está despierto)
 curl -i https://<TU-BACKEND-URL>/health
 
-# 2. Endpoint raíz de saludo (debe responder 200 OK con 'Hello World!')
+# 2. Health Check de base de datos (debe responder 200 OK con database: "up" y latency_ms)
+curl -i https://<TU-BACKEND-URL>/health/db
+
+# 3. Endpoint raíz de saludo (debe responder 200 OK con 'Hello World!')
 curl -i https://<TU-BACKEND-URL>/
 
-# 3. Validación de correo (público con rate-limiting, debe responder 200 OK)
+# 4. Validación de correo (público con rate-limiting, debe responder 200 OK)
 curl -i -X POST https://<TU-BACKEND-URL>/v2/auth/validate-email \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@collaborativesaving.com"}'
 
-# 4. Verificación de seguridad en rutas protegidas (DEBE responder 401 Unauthorized)
+# 5. Verificación de seguridad en rutas protegidas (DEBE responder 401 Unauthorized)
 curl -i https://<TU-BACKEND-URL>/members
 ```
 

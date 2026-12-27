@@ -16,12 +16,15 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/shared/firebase/config';
 import { authApi, type MemberProfile } from '@/api/auth.api';
+import { ApiException } from '@/api/types';
 
 export const useAuthStore = defineStore('auth', () => {
   const user = shallowRef<User | null>(null);
   const memberProfile = ref<MemberProfile | null>(null);
   const loading = ref(true);
   const initialized = ref(false);
+
+  let initPromise: Promise<void> | null = null;
 
   const isAuthenticated = computed(() => !!user.value && !!memberProfile.value);
 
@@ -38,7 +41,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function init(): Promise<void> {
-    return new Promise((resolve) => {
+    if (initPromise) {
+      return initPromise;
+    }
+
+    initPromise = new Promise((resolve) => {
       onAuthStateChanged(auth, async (currentUser) => {
         loading.value = true;
         user.value = currentUser;
@@ -50,7 +57,12 @@ export const useAuthStore = defineStore('auth', () => {
               '[authStore] Falló la carga del perfil en auth state change:',
               error,
             );
-            await logout();
+            const isTransientError =
+              error instanceof ApiException &&
+              (error.status === 0 || error.status >= 500);
+            if (!isTransientError) {
+              await logout();
+            }
           }
         } else {
           memberProfile.value = null;
@@ -60,6 +72,8 @@ export const useAuthStore = defineStore('auth', () => {
         resolve();
       });
     });
+
+    return initPromise;
   }
 
   async function sendMagicLink(email: string) {
