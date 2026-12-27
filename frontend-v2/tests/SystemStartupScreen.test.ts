@@ -81,4 +81,22 @@ describe('SystemStartupScreen.vue', () => {
     await retryButton.trigger('click')
     expect(wrapper.emitted('retry')).toHaveLength(1)
   })
+
+  it('should render pending backend text and checking database spinner state', () => {
+    const store = useSystemReadinessStore()
+
+    const pendingWrapper = mount(SystemStartupScreen)
+    expect(pendingWrapper.text()).toContain('Pendiente de verificación')
+    expect(pendingWrapper.text()).toContain('En espera del servidor...')
+
+    store.phase = 'checking'
+    store.backend = { status: 'ready', latencyMs: 120, errorMessage: null }
+    store.database = { status: 'checking', latencyMs: null, errorMessage: null }
+
+    const dbCheckingWrapper = mount(SystemStartupScreen)
+    expect(
+      dbCheckingWrapper.find('progress[aria-label="Verificando Base de Datos"]').exists()
+    ).toBe(true)
+    expect(dbCheckingWrapper.text()).toContain('Verificando conexión...')
+  })
 })

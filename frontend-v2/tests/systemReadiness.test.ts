@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import axios, { type AxiosResponse } from 'axios'
+import axios, { AxiosError, type AxiosResponse } from 'axios'
 import {
   useSystemReadinessStore,
   READY_HOLD_DURATION_MS,
@@ -265,5 +265,76 @@ describe('useSystemReadinessStore', () => {
     expect(store.backend.status).toBe('pending')
     expect(store.database.status).toBe('pending')
     expect(store.elapsedSeconds).toBe(0)
+  })
+
+  it('should handle AxiosError timeout, 5xx, and network errors with friendly Spanish messages', async () => {
+    const store = useSystemReadinessStore()
+
+    // Timeout error
+    vi.mocked(axios.get).mockRejectedValueOnce(
+      new AxiosError('timeout of 90000ms exceeded', 'ECONNABORTED')
+    )
+    expect(await store.checkServices()).toBe(false)
+    expect(store.backend.errorMessage).toContain('tardó demasiado en responder')
+
+    // 5xx error
+    const serverError = new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', undefined, {}, {
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: {},
+      config: {} as AxiosResponse['config'],
+      data: {}
+    })
+    vi.mocked(axios.get).mockRejectedValueOnce(serverError)
+    expect(await store.checkServices()).toBe(false)
+    expect(store.backend.errorMessage).toContain('no está disponible temporalmente')
+
+    // Network error without response
+    vi.mocked(axios.get).mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+    expect(await store.checkServices()).toBe(false)
+    expect(store.backend.errorMessage).toContain('No se pudo establecer conexión')
+  })
+
+  it('should handle unhealthy payloads and missing latency_ms fallback on /health/db', async () => {
+    const store = useSystemReadinessStore()
+
+    // Backend returns 200 with unhealthy status
+    vi.mocked(axios.get).mockResolvedValueOnce({
+      status: 200,
+      data: { status: 'degraded' }
+    } as AxiosResponse)
+    expect(await store.checkServices()).toBe(false)
+    expect(store.backend.status).toBe('error')
+
+    // Database returns 200 with database !== 'up'
+    vi.mocked(axios.get)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'ok', uptime: 5, timestamp: '2026-12-27T12:00:00.000Z' }
+      } as AxiosResponse)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'ok', database: 'down' }
+      } as AxiosResponse)
+    expect(await store.checkServices()).toBe(false)
+    expect(store.backend.status).toBe('ready')
+    expect(store.database.status).toBe('error')
+
+    // Database returns ok without latency_ms -> uses client-measured fallback
+    vi.mocked(axios.get)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'ok', uptime: 5, timestamp: '2026-12-27T12:00:00.000Z' }
+      } as AxiosResponse)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'ok', database: 'up' }
+      } as AxiosResponse)
+
+    const promise = store.checkServices()
+    await vi.advanceTimersByTimeAsync(READY_HOLD_DURATION_MS)
+    expect(await promise).toBe(true)
+    expect(typeof store.database.latencyMs).toBe('number')
+    expect(store.database.latencyMs).toBeGreaterThanOrEqual(0)
   })
 })

@@ -83,5 +83,26 @@ describe('AppController', () => {
       expect(JSON.stringify(response)).not.toContain('secret_user');
       expect(JSON.stringify(response)).not.toContain('password');
     });
+
+    it('should throw ServiceUnavailableException when DataSource is not provided', async () => {
+      const standaloneService = new AppService();
+
+      let caughtError: unknown;
+      try {
+        await standaloneService.checkDatabaseHealth();
+      } catch (err) {
+        caughtError = err;
+      }
+
+      expect(caughtError).toBeInstanceOf(ServiceUnavailableException);
+      const response = (
+        caughtError as ServiceUnavailableException
+      ).getResponse() as Record<string, unknown>;
+      expect(response.status).toBe('error');
+      expect(response.database).toBe('down');
+      expect(response.latency_ms).toBe(0);
+      expect(response.message).toBe('Database connection unavailable');
+      expect(typeof response.timestamp).toBe('string');
+    });
   });
 });
